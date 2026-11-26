@@ -1,0 +1,64 @@
+# AirDrop for Noctalia Shell
+# Widget de barre + popover style Apple pour piloter omdrop (AWDL/AirDrop sous Linux).
+id = "gilles/airdrop"
+name = "AirDrop"
+version = "1.1.0"
+plugin_api = 53
+author = "gilles"
+license = "MIT"
+icon = "radar-2"
+description = "AirDrop via omdrop : visibilité on/off, temps restant, envoi de fichiers (style Apple)."
+tags = ["airdrop", "omdrop", "network", "apple"]
+
+# ── Réglages communs (Paramètres → Plugins → roue dentée) ─────────────
+[[setting]]
+key = "target"
+type = "string"
+label_key = "setting.target.label"
+description_key = "setting.target.description"
+default = ""
+
+[[setting]]
+key = "interval"
+type = "int"
+label_key = "setting.interval.label"
+default = 5
+min = 2
+max = 60
+
+[[setting]]
+key = "glyph"
+type = "glyph"
+label_key = "setting.glyph.label"
+default = "radar-2"
+
+# ── Service : seul exécutant des commandes omdrop ─────────────────────
+[[service]]
+id = "daemon"
+entry = "service.luau"
+
+# ── Widget de barre ───────────────────────────────────────────────────
+[[widget]]
+id = "bar"
+entry = "widget.luau"
+
+  [[widget.setting]]
+  key = "show_time"
+  type = "bool"
+  label_key = "widget.show_time.label"
+  default = true
+
+# ── Popover Apple-like ────────────────────────────────────────────────
+[[panel]]
+id = "panel"
+entry = "panel.luau"
+width = 300
+height = 380
+placement = "floating"
+open_near_click = true
+dismiss_on_outside_click = true
+
+# ── Tuile du centre de contrôle ───────────────────────────────────────
+[[shortcut]]
+id = "toggle"
+entry = "shortcut.luau"

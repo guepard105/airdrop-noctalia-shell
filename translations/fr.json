@@ -1,0 +1,19 @@
+{
+  "setting": {
+    "target": {
+      "label": "Appareil cible (optionnel)",
+      "description": "Nom de l'appareil passé à `omdrop send`. Laisser vide si omdrop n'en demande pas."
+    },
+    "interval": {
+      "label": "Rafraîchissement de l'état (secondes)"
+    },
+    "glyph": {
+      "label": "Icône"
+    }
+  },
+  "widget": {
+    "show_time": {
+      "label": "Afficher le temps restant dans la barre"
+    }
+  }
+}

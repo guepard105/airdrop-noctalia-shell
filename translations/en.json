@@ -1,0 +1,19 @@
+{
+  "setting": {
+    "target": {
+      "label": "Target device (optional)",
+      "description": "Device name passed to `omdrop send`. Leave empty if omdrop does not ask for one."
+    },
+    "interval": {
+      "label": "Status refresh (seconds)"
+    },
+    "glyph": {
+      "label": "Icon"
+    }
+  },
+  "widget": {
+    "show_time": {
+      "label": "Show remaining time in the bar"
+    }
+  }
+}
