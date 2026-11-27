@@ -5,6 +5,7 @@
 local scripts = ((noctalia.pluginDir() or ""):gsub("/+$", "")) .. "/scripts/"
 
 local active = false          -- AirDrop visible ?
+local prevActive = false      -- état précédent (détection d'expiration)
 local expires = 0             -- instant d'expiration (epoch, s) ; 0 = inconnu / sans limite
 local sending = false
 local statusBusy, busySince = false, 0
@@ -16,6 +17,13 @@ local pollEvery = 5
 
 local function now() return tonumber(noctalia.formatTime("%s")) or 0 end
 local function q(s) return "'" .. (tostring(s):gsub("'", "'\\''")) .. "'" end
+
+-- Bascule réseau : WiFi quand AirDrop actif / envoi, Ethernet au repos.
+-- Le script choisit lui-même les connexions NetworkManager (pas de nom en dur).
+local function setNetworkMode(useWifi)
+  local mode = useWifi and "wifi" or "ethernet"
+  noctalia.runAsync("setsid -f bash " .. q(scripts .. "airdrop-network.sh") .. " " .. mode .. " >/dev/null 2>&1")
+end
 
 local function outText(res)
   if type(res) == "string" then return res end
@@ -47,6 +55,13 @@ local function applyStatus(res)
     return
   end
   active = obj.active == true
+  if prevActive and not active then
+    -- Fenêtre fermée (expiration ou arrêt externe) : retour Ethernet + arrêt
+    -- du répondeur mDNS.
+    setNetworkMode(false)
+    noctalia.runAsync("setsid -f bash " .. q(scripts .. "airdrop-ctl.sh") .. " off >/dev/null 2>&1")
+  end
+  prevActive = active
   if active and type(obj.remaining) == "number" and obj.remaining >= 0 then
     expires = now() + obj.remaining
   else
@@ -67,20 +82,39 @@ end
 
 local function setActive(on)
   active = on
+  prevActive = on
   if not on then expires = 0 end
   settleUntil = now() + 2
   forceRefreshAt = now() + 2
+  -- airdrop-ctl.sh gère lui-même l'ordre réseau + réception + répondeur mDNS.
   noctalia.runAsync("setsid -f bash " .. q(scripts .. "airdrop-ctl.sh") .. " " .. (on and "on" or "off") .. " >/dev/null 2>&1")
   publish()
 end
 
-local function sendFiles()
+local function sendFiles(paths)
   if sending then return end
   sending = true
+  -- Envoi = WiFi requis
+  setNetworkMode(true)
   noctalia.state.set("result", "")
   publish()
   local target = noctalia.getConfig("target") or ""
   local cmd = "AIRDROP_TARGET=" .. q(target) .. " bash " .. q(scripts .. "airdrop-send.sh")
+  -- Fichiers déposés sur la pastille (un chemin par ligne) : passés en arguments.
+  if type(paths) == "string" and paths ~= "" then
+    local count = 0
+    for p in paths:gmatch("[^\n]+") do
+      p = p:gsub("^%s+", ""):gsub("%s+$", "")
+      if p ~= "" then
+        cmd = cmd .. " " .. q(p)
+        count = count + 1
+      end
+    end
+    if count == 0 then
+      sending = false
+      return
+    end
+  end
   noctalia.runAsync(cmd, function(res)
     sending = false
     local r = outText(res):match("AIRDROP_RESULT:(%a+)") or "error"
@@ -88,6 +122,8 @@ local function sendFiles()
     resultClearAt = (r == "cancel") and 0 or (now() + 6)
     publish()
     refresh()
+    -- Après envoi, rester en WiFi tant qu'AirDrop est actif
+    if active then setNetworkMode(true) else setNetworkMode(false) end
   end, 300000)
 end
 
@@ -103,12 +139,14 @@ noctalia.state.watch("request", function(value)
   elseif action == "refresh" then refresh() end
 end)
 
--- IPC : noctalia msg plugin gilles/airdrop:daemon all toggle|on|off|send|refresh
-function onIpc(event, _payload)
+-- IPC : noctalia msg plugin gilles/airdrop:daemon all toggle|on|off|send|drop|refresh
+-- drop : payload = liste de chemins séparés par des retours à la ligne.
+function onIpc(event, payload)
   if event == "toggle" then setActive(not active)
   elseif event == "on" then setActive(true)
   elseif event == "off" then setActive(false)
   elseif event == "send" then sendFiles()
+  elseif event == "drop" then sendFiles(payload)
   elseif event == "refresh" then refresh() end
 end
 
@@ -118,6 +156,9 @@ end
 
 noctalia.setUpdateInterval(1000)
 pollEvery = tonumber(noctalia.getConfig("interval")) or 5
+
+-- État réseau initial selon l'état AirDrop actuel
+setNetworkMode(active)
 
 function update()
   local t = now()

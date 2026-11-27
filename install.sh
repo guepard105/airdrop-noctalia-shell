@@ -11,6 +11,7 @@ rm -rf "$DST"
 mkdir -p "$DST/scripts" "$DST/translations"
 install -m 644 "$SRC"/plugin.toml "$SRC"/*.luau "$DST/"
 install -m 755 "$SRC"/scripts/*.sh "$DST/scripts/"
+install -m 755 "$SRC"/scripts/*.py "$DST/scripts/" 2>/dev/null || true
 install -m 644 "$SRC"/translations/*.json "$DST/translations/" 2>/dev/null || true
 echo "✓ Fichiers copiés"
 
@@ -27,6 +28,12 @@ for b in omdrop zenity notify-send; do
   fi
 done
 (( missing )) || echo "✓ Dépendances présentes (omdrop, zenity, notify-send)"
+
+# Pastille de dépôt : GTK3 + layer-shell (facultatif, sinon le DnD est absent).
+if ! python3 -c "import gi; gi.require_version('Gtk','3.0'); gi.require_version('GtkLayerShell','0.1'); from gi.repository import GtkLayerShell" 2>/dev/null; then
+  echo "⚠ manquant : gtk-layer-shell / python-gobject (sudo pacman -S gtk-layer-shell python-gobject)"
+  echo "  → la pastille de dépôt (glisser-déposer) restera désactivée"
+fi
 
 # Activation via l'instance Noctalia en cours (si disponible).
 if command -v noctalia >/dev/null 2>&1; then
