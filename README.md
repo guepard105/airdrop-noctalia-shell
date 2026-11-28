@@ -1,67 +1,69 @@
-# AirDrop pour Noctalia Shell
+# AirDrop for Noctalia Shell
 
-[![Licence](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
-[![Plateforme](https://img.shields.io/badge/plateforme-Linux%20%2F%20Wayland-lightgrey.svg)](#prérequis)
+> 🇫🇷 **Français :** [lire ce README en français](README.fr.md)
+
+[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
+[![Platform](https://img.shields.io/badge/platform-Linux%20%2F%20Wayland-lightgrey.svg)](#prerequisites)
 [![Noctalia](https://img.shields.io/badge/Noctalia-v5.6%2B-8A2BE2.svg)](https://noctalia.dev)
 [![Version](https://img.shields.io/badge/version-1.3.0-success.svg)](plugin.toml)
 
-Plugin [Noctalia Shell](https://noctalia.dev) v5 qui pilote **omdrop** — l'implémentation libre d'AirDrop/AWDL pour Linux — directement depuis la barre, avec une interface inspirée d'Apple.
+Plugin [Noctalia Shell](https://noctalia.dev) v5 that drives **omdrop** — the free AirDrop/AWDL implementation for Linux — directly from the bar, with an Apple-inspired interface.
 
-Envoyer et recevoir des fichiers avec un iPhone, un iPad ou un Mac, sans quitter le bureau : bascule réseau automatique, envoi par clic droit, ouverture automatique des fichiers reçus et réception visible par les appareils Apple.
+Send and receive files with an iPhone, an iPad, or a Mac without leaving the desktop: automatic network switching, right-click sending, automatic opening of received files, and visibility to Apple devices.
 
 <p align="center">
-  <img src="docs/apercu.png" alt="Panneau AirDrop de Noctalia" width="300">
+  <img src="docs/apercu.png" alt="Noctalia AirDrop panel" width="300">
 </p>
 
-## Sommaire
+## Table of Contents
 
-- [Fonctionnalités](#fonctionnalités)
-- [Prérequis](#prérequis)
+- [Features](#features)
+- [Prerequisites](#prerequisites)
 - [Installation](#installation)
-- [Utilisation](#utilisation)
-- [Réglages](#réglages)
-- [AirDrop « Contacts uniquement »](#airdrop--contacts-uniquement-)
-- [Ligne de commande et IPC](#ligne-de-commande-et-ipc)
+- [Usage](#usage)
+- [Settings](#settings)
+- [AirDrop "Contacts Only"](#airdrop-contacts-only)
+- [Command Line and IPC](#command-line-and-ipc)
 - [Architecture](#architecture)
-- [Dépannage](#dépannage)
-- [Sécurité](#sécurité)
-- [Désinstallation](#désinstallation)
-- [Crédits](#crédits)
-- [Licence](#licence)
+- [Troubleshooting](#troubleshooting)
+- [Security](#security)
+- [Uninstallation](#uninstallation)
+- [Credits](#credits)
+- [License](#license)
 
-## Fonctionnalités
+## Features
 
-- **Widget de barre** avec icône « radar » : bleue (`#0a84ff`) lorsque AirDrop est actif, couleur du thème sinon.
-  - Temps restant affiché à côté de l'icône (option).
-  - Clic gauche : ouverture du panneau ; clic droit : bascule activé/désactivé.
-  - Infobulle d'état.
-- **Panneau style Apple** :
-  - Gros carré arrondi bleu à l'état actif, gris à l'état inactif.
-  - Titre « AirDrop activé » / « AirDrop désactivé » et sous-titre « Visible pendant m:ss ».
-  - Bascule « Visible par les appareils proches ».
-  - Bouton « Envoyer un fichier » avec sélecteur `zenity`, `kdialog` ou `yad`.
-  - Message de résultat : « Envoyé ✓ » ou « Échec ».
-- **Menu contextuel « Envoyer par AirDrop »** : clic droit sur un ou plusieurs fichiers dans **Dolphin** ou **Nautilus** → envoi immédiat. Le plugin ouvre une fenêtre de découverte si AirDrop est inactif, attend qu'un appareil soit réellement entendu, envoie, puis referme la fenêtre et repasse en Ethernet.
-- **Ouverture automatique des fichiers reçus** : chaque fichier reçu est ouvert avec l'application par défaut, avec une notification rappelant son nom. Les raccourcis `.url` / `.webloc` ne sont jamais ouverts seuls (contenu fourni par l'expéditeur = risque de phishing), ils sont seulement annoncés.
-- **Bascule réseau automatique** : Wi-Fi prioritaire dès qu'AirDrop est actif ou qu'un envoi démarre ; retour à l'Ethernet dès qu'AirDrop est désactivé ou à l'expiration de la fenêtre. Le Wi-Fi n'est jamais coupé (AWDL en a besoin), seule la métrique de route IPv4 change, sans coupure réseau.
-- **Réception visible par les appareils Apple** : le plugin lance le répondeur mDNS AWDL (`awdl-mdns-respond.py`) fourni par omdrop, sans lequel un iPhone voit le service `_airdrop._tcp` mais ne peut pas résoudre le nom de la machine.
-- **Tuile du centre de contrôle** : bascule activé/désactivé avec temps restant.
-- **Service d'arrière-plan** : seul composant à exécuter `omdrop`, il publie l'état (actif, temps restant, envoi, résultat, erreur) aux autres composants via le canal d'état partagé Noctalia.
+- **Bar widget** with a "radar" icon: blue (`#0a84ff`) when AirDrop is active, theme color otherwise.
+  - Remaining time displayed next to the icon (option).
+  - Left click: open the panel; right click: toggle on/off.
+  - Status tooltip.
+- **Apple-style panel**:
+  - Large rounded blue square when active, gray when inactive.
+  - Title "AirDrop On" / "AirDrop Off" and subtitle "Visible for m:ss".
+  - "Visible to Nearby Devices" toggle.
+  - "Send a File" button with a `zenity`, `kdialog`, or `yad` picker.
+  - Result message: "Sent ✓" or "Failed".
+- **"Send via AirDrop" context menu**: right-click one or more files in **Dolphin** or **Nautilus** → immediate send. The plugin opens a discovery window if AirDrop is off, waits until a device is actually heard, sends, then closes the window and switches back to Ethernet.
+- **Automatic opening of received files**: each received file is opened with the default application, with a notification recalling its name. `.url` / `.webloc` shortcuts are never opened on their own (content supplied by the sender = phishing risk); they are only announced.
+- **Automatic network switching**: Wi-Fi takes priority as soon as AirDrop is active or a send starts; return to Ethernet as soon as AirDrop is disabled or the window expires. Wi-Fi is never turned off (AWDL needs it); only the IPv4 route metric changes, with no network interruption.
+- **Visibility to Apple devices**: the plugin launches the AWDL mDNS responder (`awdl-mdns-respond.py`) provided by omdrop, without which an iPhone sees the `_airdrop._tcp` service but cannot resolve the machine's name.
+- **Control center tile**: on/off toggle with remaining time.
+- **Background service**: the only component that runs `omdrop`; it publishes the state (active, remaining time, sending, result, error) to the other components via Noctalia's shared state channel.
 
-## Prérequis
+## Prerequisites
 
-- Linux avec **Wayland** (testé sous CachyOS / Arch + Hyprland).
-- [Noctalia Shell](https://noctalia.dev) **v5.6** ou supérieur (`plugin_api` 53).
-- **[omdrop](https://github.com/netmojo-systems/omdrop-plugin)** installé et fonctionnel :
-  - cartes Broadcom Apple Silicon : [omdrop-awdl](https://github.com/netmojo-systems/omdrop-awdl) ;
-  - autres cartes Wi-Fi : [omdrop-owl](https://github.com/t4t5/omdrop-owl) ;
-  - binaire `omdrop` attendu dans le `PATH` (généralement `~/.local/bin`).
-- **zenity** (ou `kdialog` / `yad`) pour le sélecteur de fichiers.
-- **notify-send** (paquet `libnotify`) pour les notifications.
-- **Dolphin** et/ou **Nautilus** pour l'entrée de menu contextuel (facultatif).
-- `ufw` si tu l'utilises comme pare-feu (voir plus bas).
+- Linux with **Wayland** (tested on CachyOS / Arch + Hyprland).
+- [Noctalia Shell](https://noctalia.dev) **v5.6** or later (`plugin_api` 53).
+- **[omdrop](https://github.com/netmojo-systems/omdrop-plugin)** installed and working:
+  - Apple Silicon Broadcom cards: [omdrop-awdl](https://github.com/netmojo-systems/omdrop-awdl);
+  - other Wi-Fi cards: [omdrop-owl](https://github.com/t4t5/omdrop-owl);
+  - `omdrop` binary expected in `PATH` (usually `~/.local/bin`).
+- **zenity** (or `kdialog` / `yad`) for the file picker.
+- **notify-send** (`libnotify` package) for notifications.
+- **Dolphin** and/or **Nautilus** for the context menu entry (optional).
+- `ufw` if you use it as your firewall (see below).
 
-Sous Arch / CachyOS :
+On Arch / CachyOS:
 
 ```bash
 sudo pacman -S zenity libnotify
@@ -75,25 +77,25 @@ cd airdrop-noctalia-shell
 ./install.sh --polkit
 ```
 
-`install.sh` :
+`install.sh`:
 
-1. copie le plugin dans `${XDG_DATA_HOME:-~/.local/share}/noctalia/plugins/airdrop` ;
-2. installe l'entrée **Envoyer par AirDrop** dans Dolphin (`kio/servicemenus`) et Nautilus (`nautilus/scripts`) ;
-3. vérifie les dépendances ;
-4. avec `--polkit`, installe la règle polkit qui évite les demandes de mot de passe ;
-5. active le plugin dans Noctalia.
+1. copies the plugin to `${XDG_DATA_HOME:-~/.local/share}/noctalia/plugins/airdrop` ;
+2. installs the **Send via AirDrop** entry in Dolphin (`kio/servicemenus`) and Nautilus (`nautilus/scripts`) ;
+3. checks dependencies ;
+4. with `--polkit`, installs the polkit rule that avoids password prompts ;
+5. enables the plugin in Noctalia.
 
-Sans `--polkit`, l'installation reste possible : polkit redemandera simplement le mot de passe à chaque expiration de son cache (toutes les ~5 minutes), ce qui peut interrompre une fenêtre de réception.
+Without `--polkit`, installation is still possible: polkit will simply ask for the password again each time its cache expires (about every 5 minutes), which can interrupt a receive window.
 
-### Pare-feu
+### Firewall
 
-La réception utilise l'interface `awdl0`. Si `ufw` est actif, autorise-la une seule fois :
+Receiving uses the `awdl0` interface. If `ufw` is active, allow it once:
 
 ```bash
 sudo ufw allow in on awdl0 comment "AirDrop AWDL"
 ```
 
-Sans cette règle, les requêtes mDNS (port 5353) et le récepteur (port 8771) sont bloqués : la machine n'apparaît pas.
+Without this rule, mDNS requests (port 5353) and the receiver (port 8771) are blocked: the machine does not appear.
 
 ### Activation
 
@@ -101,87 +103,87 @@ Sans cette règle, les requêtes mDNS (port 5353) et le récepteur (port 8771) s
 noctalia msg plugins enable gilles/airdrop
 ```
 
-Puis, dans Noctalia :
+Then, in Noctalia:
 
-1. ajoute le widget **AirDrop** via le sélecteur de widgets de la barre ;
-2. (facultatif) ajoute la tuile **AirDrop** au centre de contrôle.
+1. add the **AirDrop** widget via the bar's widget picker ;
+2. (optional) add the **AirDrop** tile to the control center.
 
-## Utilisation
+## Usage
 
-### Widget de barre
+### Bar widget
 
-- Clic gauche : ouverture du panneau.
-- Clic droit : bascule activé / désactivé.
-- L'infobulle indique l'état courant ; le temps restant peut être affiché à côté de l'icône.
+- Left click: open the panel.
+- Right click: toggle on / off.
+- The tooltip shows the current state; the remaining time can be displayed next to the icon.
 
-### Panneau
+### Panel
 
-Le panneau affiche l'état d'activation, le temps de visibilité restant, la bascule « Visible par les appareils proches » et le bouton « Envoyer un fichier ». Ce bouton ouvre un sélecteur (`zenity`, `kdialog` ou `yad`) puis lance l'envoi via `omdrop send`. Le résultat s'affiche dans le panneau (« Envoyé ✓ » ou « Échec »).
+The panel shows the on/off state, the remaining visibility time, the "Visible to Nearby Devices" toggle and the "Send a File" button. This button opens a picker (`zenity`, `kdialog`, or `yad`), then starts the send via `omdrop send`. The result appears in the panel ("Sent ✓" or "Failed").
 
-### Envoi par clic droit
+### Right-click sending
 
-1. sélectionne un ou plusieurs fichiers dans Dolphin ou Nautilus ;
-2. clic droit → **Envoyer par AirDrop** (Nautilus : *Scripts → Envoyer par AirDrop*) ;
-3. si AirDrop est inactif, une fenêtre de découverte s'ouvre le temps de l'envoi, puis se referme.
+1. select one or more files in Dolphin or Nautilus ;
+2. right-click → **Send via AirDrop** (Nautilus: *Scripts → Send via AirDrop*) ;
+3. if AirDrop is off, a discovery window opens for the duration of the send, then closes.
 
-L'appareil destinataire doit avoir sa feuille AirDrop ouverte pour être découvert (côté iPhone : Centre de contrôle → AirDrop).
+The destination device must have its AirDrop sheet open to be discovered (on iPhone: Control Center → AirDrop).
 
-### Réception et ouverture automatique
+### Receiving and automatic opening
 
-Pendant une fenêtre de réception, `airdrop-open-watch.sh` suit le journal de `airdrop-receiver.service`. Chaque fichier stocké est ouvert avec l'application par défaut et annoncé par une notification.
+During a receive window, `airdrop-open-watch.sh` follows the journal of `airdrop-receiver.service`. Each stored file is opened with the default application and announced by a notification.
 
-Pour vérifier sans attendre un envoi réel :
+To check without waiting for an actual send:
 
 ```bash
 ~/.local/share/noctalia/plugins/airdrop/scripts/airdrop-open-watch.sh --replay
 ```
 
-### Bascule réseau
+### Network switching
 
-| État AirDrop | Route par défaut |
+| AirDrop state | Default route |
 |---|---|
-| Inactif | Ethernet (métrique 100) |
-| Actif / réception | Wi-Fi (métrique 100) |
-| Envoi en cours | Wi-Fi (métrique 100) |
+| Off | Ethernet (metric 100) |
+| Active / receiving | Wi-Fi (metric 100) |
+| Sending in progress | Wi-Fi (metric 100) |
 
-La bascule utilise `nmcli device reapply` : elle ne coupe ni le Wi-Fi (nécessaire à AWDL) ni la connexion active, et ne perd pas le bail DHCP. Le retour à l'Ethernet se fait aussi à l'expiration de la fenêtre de réception.
+The switch uses `nmcli device reapply`: it cuts neither Wi-Fi (needed by AWDL) nor the active connection, and does not lose the DHCP lease. The return to Ethernet also happens when the receive window expires.
 
-Les noms de connexions NetworkManager ne sont pas codés en dur : le script détecte les connexions Wi-Fi et Ethernet existantes.
+NetworkManager connection names are not hard-coded: the script detects existing Wi-Fi and Ethernet connections.
 
-## Réglages
+## Settings
 
-Les réglages se trouvent dans **Paramètres → Plugins → AirDrop** :
+Settings are located in **Settings → Plugins → AirDrop**:
 
-| Réglage | Description |
+| Setting | Description |
 |---|---|
-| Appareil cible (`target`) | Appareil optionnel passé à `omdrop send`. |
-| Intervalle de rafraîchissement | De 2 à 60 secondes. |
-| Icône (`glyph`) | Glyphe utilisé pour l'icône du widget. |
-| Afficher le temps restant | Option d'affichage du temps restant dans le widget. |
+| Target device (`target`) | Optional device passed to `omdrop send`. |
+| Refresh interval | From 2 to 60 seconds. |
+| Icon (`glyph`) | Glyph used for the widget icon. |
+| Show remaining time | Option to display the remaining time in the widget. |
 
-## AirDrop « Contacts uniquement »
+## AirDrop "Contacts Only"
 
-Par défaut, la machine utilise une identité **auto-signée** (`~/.omdrop/keys/certificate.self-signed.pem`). Elle permet de recevoir de n'importe qui, ou uniquement des expéditeurs autorisés, et d'envoyer vers des appareils réglés sur **Tout le monde**.
+By default, the machine uses a **self-signed** identity (`~/.omdrop/keys/certificate.self-signed.pem`). It allows receiving from anyone, or only from authorized senders, and sending to devices set to **Everyone**.
 
-En revanche, un iPhone réglé sur **Contacts uniquement** ne verra pas la machine : Apple n'affiche et n'accepte que les appareils présentant une identité AirDrop **signée par Apple**, dont l'Apple ID figure dans les contacts. Ce n'est pas une limite du plugin mais celle du protocole ; il n'existe aucun moyen de « déclarer » une machine Linux comme contact sans une telle identité.
+However, an iPhone set to **Contacts Only** will not see the machine: Apple only displays and accepts devices presenting an AirDrop identity **signed by Apple**, whose Apple ID is in the contacts. This is not a plugin limitation but a protocol one; there is no way to "declare" a Linux machine as a contact without such an identity.
 
-Deux options :
+Two options:
 
-- **le plus simple** : laisser l'iPhone sur « Tout le monde pendant 10 minutes » le temps de l'échange ;
-- **identité Apple** : extraire d'un Mac connecté à ton compte Apple le certificat AirDrop, sa clé privée et l'enregistrement de validation (`~/.omdrop/keys/certificate.pem`, `key.pem`, `validation_record.cms`), puis les importer. omdrop sait les utiliser (fichiers ou 1Password) mais ne les obtient pas à ta place ; l'extraction est invasive (SIP désactivé, Frida sur `sharingd`) et réservée à un Mac que tu contrôles.
+- **the simplest**: leave the iPhone on "Everyone for 10 Minutes" for the duration of the exchange ;
+- **Apple identity**: extract the AirDrop certificate, its private key and the validation record from a Mac signed in to your Apple account (`~/.omdrop/keys/certificate.pem`, `key.pem`, `validation_record.cms`), then import them. omdrop knows how to use them (files or 1Password) but does not obtain them for you; extraction is invasive (SIP disabled, Frida on `sharingd`) and reserved for a Mac you control.
 
-Dans l'autre sens, tu peux restreindre **qui peut t'envoyer** des fichiers :
+In the other direction, you can restrict **who can send you** files:
 
 ```bash
 omdrop senders add ton-apple-id@icloud.com   # Apple ID de l'iPhone
 omdrop visibility contacts
 ```
 
-Seuls les appareils de cette liste voient la machine et peuvent y déposer des fichiers ; tout le reste est refusé avant lecture des données.
+Only devices on this list see the machine and can drop files on it; everything else is rejected before reading data.
 
-## Ligne de commande et IPC
+## Command Line and IPC
 
-Le daemon est pilotable via Noctalia :
+The daemon can be controlled via Noctalia:
 
 ```text
 noctalia msg plugin gilles/airdrop:daemon all refresh
@@ -193,74 +195,75 @@ noctalia msg plugin gilles/airdrop:daemon all drop "/chemin/fichier1
 /chemin/fichier2"
 ```
 
-L'événement `drop` accepte une liste de chemins séparés par des retours à la ligne ; c'est ce qu'utilise le menu contextuel.
+The `drop` event accepts a list of paths separated by line breaks; this is what the context menu uses.
 
 ## Architecture
 
-Le **service d'arrière-plan** (`service.luau`) est le seul composant à exécuter des commandes `omdrop`. Il interroge `omdrop status`, détermine l'état (actif, temps restant, envoi, résultat, erreur) et le publie via le canal d'état partagé Noctalia.
+The **background service** (`service.luau`) is the only component that runs `omdrop` commands. It queries `omdrop status`, determines the state (active, remaining time, sending, result, error) and publishes it via Noctalia's shared state channel.
 
-Les composants d'interface — widget de barre (`widget.luau`), panneau (`panel.luau`) et tuile du centre de contrôle (`shortcut.luau`) — lisent cet état et envoient leurs actions au daemon.
+The interface components — bar widget (`widget.luau`), panel (`panel.luau`) and control center tile (`shortcut.luau`) — read this state and send their actions to the daemon.
 
-Les scripts Bash fournissent les opérations concrètes :
+Bash scripts provide the concrete operations:
 
-| Script | Rôle |
+| Script | Role |
 |---|---|
-| `scripts/airdrop-ctl.sh` | Activation / désactivation : réseau → `omdrop` → répondeur mDNS → surveillance des réceptions. |
-| `scripts/airdrop-send.sh` | Sélection, fenêtre de découverte si besoin, `omdrop send`, journal et notifications. |
-| `scripts/airdrop-menu-send.sh` | Entrée du menu contextuel, passe par le daemon. |
-| `scripts/airdrop-open-watch.sh` | Suit le journal du récepteur et ouvre les fichiers reçus. |
-| `scripts/airdrop-status.sh` | Analyse `omdrop status` et sortie JSON sur une ligne. |
-| `scripts/airdrop-network.sh` | Bascule Wi-Fi / Ethernet par métrique de route. |
+| `scripts/airdrop-ctl.sh` | Enable / disable: network → `omdrop` → mDNS responder → receive monitoring. |
+| `scripts/airdrop-send.sh` | Picker, discovery window if needed, `omdrop send`, journal and notifications. |
+| `scripts/airdrop-menu-send.sh` | Context menu entry, via the daemon. |
+| `scripts/airdrop-open-watch.sh` | Follows the receiver journal and opens received files. |
+| `scripts/airdrop-status.sh` | Parses `omdrop status` and outputs one-line JSON. |
+| `scripts/airdrop-network.sh` | Wi-Fi / Ethernet switching by route metric. |
 
 ```text
 .
 ├── plugin.toml
-├── service.luau          # daemon : état partagé, IPC, omdrop
-├── widget.luau           # icône de barre
-├── panel.luau            # panneau style Apple
-├── shortcut.luau         # tuile du centre de contrôle
-├── scripts/              # opérations concrètes (bash)
+├── service.luau          # daemon: shared state, IPC, omdrop
+├── widget.luau           # bar icon
+├── panel.luau            # Apple-style panel
+├── shortcut.luau         # control center tile
+├── scripts/              # concrete operations (bash)
 ├── translations/         # fr / en
 ├── docs/
-│   └── apercu.png        # capture du panneau
+│   └── apercu.png        # panel screenshot
 ├── packaging/
-│   └── 49-airdrop.rules  # règle polkit (helpers sans mot de passe)
+│   └── 49-airdrop.rules  # polkit rule (passwordless helpers)
 ├── install.sh
 ├── uninstall.sh
 ├── LICENSE
-└── README.md
+├── README.md             # this file (English)
+├── README.fr.md          # French version
 ```
 
-## Dépannage
+## Troubleshooting
 
-- **Le plugin n'apparaît pas** : vérifier la configuration Noctalia.
+- **The plugin does not appear**: check the Noctalia configuration.
 
   ```bash
   noctalia config validate
   noctalia msg plugins list | grep airdrop
   ```
 
-- **L'état ne se met pas à jour** : inspecter la sortie brute d'omdrop.
+- **The state does not update**: inspect omdrop's raw output.
 
   ```bash
   ~/.local/share/noctalia/plugins/airdrop/scripts/airdrop-status.sh --raw
   ```
 
-- **L'entrée « Envoyer par AirDrop » n'apparaît pas** : vérifier le fichier et rafraîchir le cache KIO.
+- **The "Send via AirDrop" entry does not appear**: check the file and refresh the KIO cache.
 
   ```bash
   ls ~/.local/share/kio/servicemenus/airdrop-noctalia.desktop
   kbuildsycoca6 --noincremental
   ```
 
-- **Un fichier reçu ne s'ouvre pas** :
+- **A received file does not open**:
 
   ```bash
   ~/.local/share/noctalia/plugins/airdrop/scripts/airdrop-open-watch.sh --replay
   tail -20 ~/.cache/airdrop-widget.log
   ```
 
-- **L'appareil Apple ne voit pas la machine** : vérifier la règle `ufw`, le répondeur mDNS et le mode de visibilité.
+- **The Apple device does not see the machine**: check the `ufw` rule, the mDNS responder and the visibility mode.
 
   ```bash
   sudo ufw status | grep awdl0
@@ -268,37 +271,37 @@ Les scripts Bash fournissent les opérations concrètes :
   omdrop status --json
   ```
 
-- **Demandes de mot de passe** : la règle polkit n'est pas installée.
+- **Password prompts**: the polkit rule is not installed.
 
   ```bash
   sudo install -m 644 packaging/49-airdrop.rules /etc/polkit-1/rules.d/
   ```
 
-- **Logs** :
-  - Noctalia : `~/.cache/noctalia/noctalia.log`
-  - Scripts AirDrop (réseau, envois, ouvertures) : `~/.cache/airdrop-widget.log`
-  - Répondeur mDNS : `~/.cache/airdrop-responder.log`
+- **Logs**:
+  - Noctalia: `~/.cache/noctalia/noctalia.log`
+  - AirDrop scripts (network, sends, openings): `~/.cache/airdrop-widget.log`
+  - mDNS responder: `~/.cache/airdrop-responder.log`
 
-## Sécurité
+## Security
 
-- **Règle polkit** (`packaging/49-airdrop.rules`) : elle autorise les membres du groupe `wheel` à lancer sans mot de passe uniquement les helpers omdrop (`/usr/lib/omdrop/*`), `setsid`, `pkill`, `ufw` et `python3` via `pkexec`. C'est ce qui rend la bascule automatique fiable. Elle est installée seulement avec `./install.sh --polkit` (ou manuellement) et peut être retirée avec `./uninstall.sh --polkit`.
-- **Identité auto-signée** : les clés privées AirDrop restent dans `~/.omdrop/keys` (mode 600). Ne les partage jamais dans un rapport de bug.
-- **Ouverture automatique** : seuls les fichiers ordinaires sont ouverts ; les raccourcis `.url` / `.webloc` sont ignorés volontairement.
-- **Réseau** : la bascule ne modifie que la métrique de route IPv4 des connexions NetworkManager ; aucune connexion n'est coupée.
+- **polkit rule** (`packaging/49-airdrop.rules`): it allows members of the `wheel` group to run, without a password, only the omdrop helpers (`/usr/lib/omdrop/*`), `setsid`, `pkill`, `ufw` and `python3` via `pkexec`. This is what makes automatic switching reliable. It is installed only with `./install.sh --polkit` (or manually) and can be removed with `./uninstall.sh --polkit`.
+- **Self-signed identity**: AirDrop private keys stay in `~/.omdrop/keys` (mode 600). Never share them in a bug report.
+- **Automatic opening**: only ordinary files are opened; `.url` / `.webloc` shortcuts are deliberately ignored.
+- **Network**: the switch only changes the IPv4 route metric of NetworkManager connections; no connection is cut.
 
-## Désinstallation
+## Uninstallation
 
 ```bash
 ./uninstall.sh           # retire le plugin et les menus
 ./uninstall.sh --polkit  # retire aussi la règle polkit
 ```
 
-## Crédits
+## Credits
 
-- [omdrop](https://github.com/netmojo-systems/omdrop-plugin) — implémentation AirDrop/AWDL pour Linux, et ses backends [omdrop-awdl](https://github.com/netmojo-systems/omdrop-awdl) / [omdrop-owl](https://github.com/t4t5/omdrop-owl).
-- [Noctalia Shell](https://noctalia.dev) — barre et API de plugins.
-- L'interface reprend les codes visuels d'AirDrop d'Apple à des fins d'ergonomie ; ce projet n'est ni affilié ni approuvé par Apple.
+- [omdrop](https://github.com/netmojo-systems/omdrop-plugin) — AirDrop/AWDL implementation for Linux, and its [omdrop-awdl](https://github.com/netmojo-systems/omdrop-awdl) / [omdrop-owl](https://github.com/t4t5/omdrop-owl) backends.
+- [Noctalia Shell](https://noctalia.dev) — bar and plugin API.
+- The interface reuses Apple's AirDrop visual cues for ergonomics; this project is neither affiliated with nor endorsed by Apple.
 
-## Licence
+## License
 
 [MIT](LICENSE) © 2026 guepard105
