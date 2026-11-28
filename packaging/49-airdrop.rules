@@ -1,0 +1,30 @@
+// AirDrop / omdrop : autorise les membres du groupe wheel à lancer sans mot de
+// passe les helpers privilégiés utilisés par le plugin Noctalia (radio AWDL,
+// répondeur mDNS, pare-feu).
+//
+// Sans cette règle, polkit redemande le mot de passe dès que son cache
+// d'authentification expire : la bascule automatique et la réception cassent
+// alors en pleine fenêtre AirDrop.
+//
+// Installation : sudo install -m 644 49-airdrop.rules /etc/polkit-1/rules.d/
+polkit.addRule(function(action, subject) {
+    if (!subject.isInGroup("wheel")) {
+        return polkit.Result.NOT_HANDLED;
+    }
+    if (action.id == "org.freedesktop.policykit.exec") {
+        var prog = action.lookup("program");
+        if (prog && (
+            prog.indexOf("/usr/lib/omdrop/") == 0 ||
+            prog == "/usr/bin/setsid" ||
+            prog == "/usr/bin/pkill" ||
+            prog == "/usr/bin/ufw" ||
+            prog == "/usr/bin/python3"
+        )) {
+            return polkit.Result.YES;
+        }
+    }
+    if (action.id.indexOf("io.github.t4t5.omdrop") == 0) {
+        return polkit.Result.YES;
+    }
+    return polkit.Result.NOT_HANDLED;
+});

@@ -2,7 +2,7 @@
 
 Plugin [Noctalia Shell](https://noctalia.dev) v5 permettant de piloter **omdrop** (implémentation AirDrop/AWDL pour Linux) depuis la barre, avec une interface inspirée d’Apple.
 
-`Licence : MIT` · `Plateforme : Linux / Wayland` · `Noctalia : v5.6+` · `Version : 1.2.0`
+`Licence : MIT` · `Plateforme : Linux / Wayland` · `Noctalia : v5.6+` · `Version : 1.3.0`
 
 ## Aperçu et fonctionnalités
 
@@ -16,37 +16,45 @@ Plugin [Noctalia Shell](https://noctalia.dev) v5 permettant de piloter **omdrop*
   - Bascule « Visible par les appareils proches ».
   - Bouton « Envoyer un fichier » avec sélecteur `zenity`, `kdialog` ou `yad`.
   - Message de résultat : « Envoyé ✓ » ou « Échec ».
-- **Pastille de dépôt (glisser-déposer)** : quand AirDrop est actif, une petite pastille « Déposer un fichier ici » apparaît sous l’icône de barre. Glisser un ou plusieurs fichiers depuis Dolphin/Nautilus dessus lance l’envoi immédiatement (le popover s’ouvre au clic).
+- **Menu contextuel « Envoyer par AirDrop »** : clic droit sur un ou plusieurs fichiers dans Dolphin ou Nautilus → envoi immédiat. Aucune fenêtre à ouvrir au préalable : le plugin ouvre une fenêtre de découverte le temps de l’envoi, puis la referme.
+- **Ouverture automatique des fichiers reçus** : dès qu’un fichier arrive, il est ouvert avec l’application par défaut (et une notification rappelle son nom). Les raccourcis `.url` / `.webloc` ne sont jamais ouverts seuls (risque de phishing) : ils sont seulement annoncés.
 - **Bascule réseau automatique** : Wi-Fi prioritaire dès qu’AirDrop est actif ou qu’un envoi démarre ; retour à l’Ethernet dès qu’AirDrop est désactivé (ou à l’expiration de la fenêtre). Le Wi-Fi n’est jamais coupé (AWDL en a besoin), seule la métrique de route IPv4 change, sans coupure réseau.
 - **Réception visible par l’iPhone** : le plugin ouvre la règle `ufw` sur `awdl0` et lance le répondeur mDNS AWDL (`awdl-mdns-respond.py`) pour que l’iPhone puisse résoudre `cachyos-omen-awdl.local` et afficher la machine.
 - **Tuile du centre de contrôle** : bascule activé/désactivé avec temps restant.
 - **Service d’arrière-plan (daemon)** : seul exécutant des commandes `omdrop`. Il interroge `omdrop status` et publie l’état (actif, temps restant, envoi, résultat, erreur) aux autres composants via le canal d’état partagé Noctalia.
 - **Scripts** :
-  - `scripts/airdrop-ctl.sh` : activation / désactivation (ordre réseau → `omdrop` → répondeur mDNS → pastille).
-  - `scripts/airdrop-send.sh` : sélection du fichier, `omdrop send`, journalisation dans `~/.cache/airdrop-widget.log` et notifications `notify-send`.
+  - `scripts/airdrop-ctl.sh` : activation / désactivation (ordre réseau → `omdrop` → répondeur mDNS → surveillance des réceptions).
+  - `scripts/airdrop-send.sh` : sélection du fichier, ouverture d’une fenêtre si besoin, `omdrop send`, journalisation dans `~/.cache/airdrop-widget.log` et notifications `notify-send`.
+  - `scripts/airdrop-menu-send.sh` : entrée du menu contextuel (Dolphin / Nautilus), passe par le daemon.
+  - `scripts/airdrop-open-watch.sh` : suit le journal du récepteur et ouvre les fichiers reçus.
   - `scripts/airdrop-status.sh` : analyse de `omdrop status` et sortie JSON sur une ligne.
   - `scripts/airdrop-network.sh` : bascule Wi-Fi / Ethernet par métrique de route.
-  - `scripts/airdrop-droppad.py` : pastille layer-shell qui accepte les fichiers déposés.
 
 ## Prérequis
 
-- CachyOS / Arch Linux avec Hyprland (Wayland) ou un compositeur supportant `wlr-layer-shell`.
+- CachyOS / Arch Linux avec Hyprland (Wayland) ou tout autre environnement Wayland.
 - Noctalia Shell v5.6 ou supérieur, avec `plugin_api` 53.
 - **omdrop** (binaire attendu dans `~/.local/bin`), implémentation AirDrop/AWDL pour Linux.
 - **zenity** (sélecteur de fichiers), **kdialog** ou **yad** comme alternative.
 - **notify-send** (fourni par `libnotify`) pour les notifications.
-- **gtk-layer-shell** et **python-gobject** pour la pastille de dépôt.
+- Un gestionnaire de fichiers pris en charge pour le menu contextuel : **Dolphin** (KIO) ou **Nautilus**.
 
 Sous Arch / CachyOS, installer les dépendances système avec :
 
 ```bash
-sudo pacman -S zenity libnotify gtk-layer-shell python-gobject
+sudo pacman -S zenity libnotify
 ```
 
 Pour la réception, la règle de pare-feu doit autoriser `awdl0` (une seule fois) :
 
 ```bash
 sudo ufw allow in on awdl0 comment "AirDrop AWDL"
+```
+
+Pour que la radio AWDL, le répondeur mDNS et le pare-feu puissent être pilotés sans demande de mot de passe (indispensable pour la bascule automatique), installer la règle polkit fournie :
+
+```bash
+sudo install -m 644 packaging/49-airdrop.rules /etc/polkit-1/rules.d/
 ```
 
 ## Installation
@@ -74,18 +82,27 @@ Ajouter le widget « AirDrop » via le sélecteur de widgets de la barre.
 
 Le popover affiche l’état d’activation, le temps de visibilité restant, la bascule « Visible par les appareils proches » et le bouton « Envoyer un fichier ». Ce bouton ouvre un sélecteur (`zenity`, `kdialog` ou `yad`) puis lance l’envoi via `omdrop send`. Le résultat s’affiche dans le popover (« Envoyé ✓ » ou « Échec »).
 
-### Pastille de dépôt (glisser-déposer)
+### Menu contextuel « Envoyer par AirDrop »
 
-L’API plugin de Noctalia ne reçoit pas les fichiers venus d’un gestionnaire de fichiers externe (elle ne gère que le glisser-déposer interne). Le plugin fournit donc une **pastille layer-shell** ancrée sous l’icône AirDrop, visible tant qu’AirDrop est actif :
+L’API plugin de Noctalia ne reçoit pas les fichiers venus d’un gestionnaire de fichiers externe (elle ne gère que le glisser-déposer interne). L’envoi se fait donc par le menu contextuel :
 
-- glisser un ou plusieurs fichiers dessus : ils sont envoyés aussitôt (vers l’appareil cible configuré, sinon `omdrop send` propose le choix de l’appareil) ;
-- la pastille se met en surbrillance pendant le survol ;
-- un clic ouvre le popover.
+1. sélectionner un ou plusieurs fichiers dans Dolphin ou Nautilus ;
+2. clic droit → **Envoyer par AirDrop** (Nautilus : *Scripts → Envoyer par AirDrop*) ;
+3. le plugin ouvre une fenêtre de découverte si nécessaire, bascule en Wi-Fi et lance l’envoi ; la fenêtre est refermée ensuite si elle n’était pas déjà ouverte.
 
-Position par défaut : 44 px du haut, 12 px de la droite. Réglable par variable d’environnement lue par `airdrop-ctl.sh` :
+`install.sh` installe les deux entrées :
+
+- Dolphin : `~/.local/share/kio/servicemenus/gilles-airdrop.desktop` ;
+- Nautilus : `~/.local/share/nautilus/scripts/Envoyer par AirDrop`.
+
+### Ouverture des fichiers reçus
+
+Pendant une fenêtre de réception, `airdrop-open-watch.sh` suit le journal de `airdrop-receiver.service`. Chaque fichier stocké est ouvert avec l’application par défaut et annoncé par une notification. Les raccourcis `.url` / `.webloc` ne sont volontairement pas ouverts automatiquement.
+
+Pour vérifier sans attendre un envoi réel :
 
 ```bash
-AIRDROP_PAD_TOP=52 AIRDROP_PAD_RIGHT=16 ./install.sh
+~/.local/share/noctalia/plugins/airdrop/scripts/airdrop-open-watch.sh --replay
 ```
 
 ### Bascule réseau
@@ -125,7 +142,7 @@ noctalia msg plugin gilles/airdrop:daemon all drop "/chemin/fichier1
 /chemin/fichier2"
 ```
 
-L’événement `drop` accepte une liste de chemins séparés par des retours à la ligne ; c’est ce qu’utilise la pastille de dépôt.
+L’événement `drop` accepte une liste de chemins séparés par des retours à la ligne ; c’est ce qu’utilise le menu contextuel.
 
 ## Réglages
 
@@ -160,13 +177,21 @@ Les composants d’interface — widget de barre (`widget.luau`), panneau (`pane
 
 - **Logs** :
   - Noctalia : `~/.cache/noctalia/noctalia.log`
-  - Scripts AirDrop : `~/.cache/airdrop-widget.log`
-  - Répondeur mDNS / pastille : `~/.cache/airdrop-responder.log`
+  - Scripts AirDrop (réseau, envois, ouvertures) : `~/.cache/airdrop-widget.log`
+  - Répondeur mDNS : `~/.cache/airdrop-responder.log`
 
-- **La pastille n’apparaît pas** : vérifier `gtk-layer-shell` et que le compositeur supporte `wlr-layer-shell` :
+- **L’entrée « Envoyer par AirDrop » n’apparaît pas** : vérifier que le fichier est installé et rafraîchir le cache KIO :
 
   ```bash
-  python3 -c "import gi; gi.require_version('GtkLayerShell','0.1'); from gi.repository import GtkLayerShell"
+  ls ~/.local/share/kio/servicemenus/gilles-airdrop.desktop
+  kbuildsycoca6 --noincremental
+  ```
+
+- **Un fichier reçu ne s’ouvre pas** : lancer la vérification et consulter le journal :
+
+  ```bash
+  ~/.local/share/noctalia/plugins/airdrop/scripts/airdrop-open-watch.sh --replay
+  tail -20 ~/.cache/airdrop-widget.log
   ```
 
 ## Structure du projet
@@ -180,13 +205,16 @@ Les composants d’interface — widget de barre (`widget.luau`), panneau (`pane
 ├── shortcut.luau
 ├── scripts/
 │   ├── airdrop-ctl.sh
+│   ├── airdrop-menu-send.sh
 │   ├── airdrop-network.sh
-│   ├── airdrop-droppad.py
+│   ├── airdrop-open-watch.sh
 │   ├── airdrop-send.sh
 │   └── airdrop-status.sh
 ├── translations/
 │   ├── en.json
 │   └── fr.json
+├── packaging/
+│   └── 49-airdrop.rules
 ├── install.sh
 └── README.md
 ```

@@ -11,9 +11,36 @@ rm -rf "$DST"
 mkdir -p "$DST/scripts" "$DST/translations"
 install -m 644 "$SRC"/plugin.toml "$SRC"/*.luau "$DST/"
 install -m 755 "$SRC"/scripts/*.sh "$DST/scripts/"
-install -m 755 "$SRC"/scripts/*.py "$DST/scripts/" 2>/dev/null || true
 install -m 644 "$SRC"/translations/*.json "$DST/translations/" 2>/dev/null || true
 echo "✓ Fichiers copiés"
+
+# Menu contextuel « Envoyer par AirDrop » : Dolphin (service menu KIO) et
+# Nautilus (script de sélection). Les deux appellent le même script.
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+MENU_DIR="$DATA/kio/servicemenus"
+NAUT_DIR="$DATA/nautilus/scripts"
+mkdir -p "$MENU_DIR" "$NAUT_DIR"
+cat >"$MENU_DIR/gilles-airdrop.desktop" <<EOF
+[Desktop Entry]
+Type=Service
+MimeType=all/all;
+X-KDE-Protocols=file
+Actions=sendAirdrop
+X-KDE-ServiceTypes=KonqPopupMenu/Plugin
+
+[Desktop Action sendAirdrop]
+Name=Envoyer par AirDrop
+Icon=network-wireless
+Exec="$DST/scripts/airdrop-menu-send.sh" %F
+EOF
+chmod 755 "$MENU_DIR/gilles-airdrop.desktop"
+cat >"$NAUT_DIR/Envoyer par AirDrop" <<EOF
+#!/bin/sh
+exec "$DST/scripts/airdrop-menu-send.sh" "\$@"
+EOF
+chmod 755 "$NAUT_DIR/Envoyer par AirDrop"
+command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+echo "✓ Menu contextuel installé (Dolphin + Nautilus)"
 
 # Dépendances externes (aucune installation automatique : on signale seulement).
 missing=0
@@ -29,11 +56,21 @@ for b in omdrop zenity notify-send; do
 done
 (( missing )) || echo "✓ Dépendances présentes (omdrop, zenity, notify-send)"
 
-# Pastille de dépôt : GTK3 + layer-shell (facultatif, sinon le DnD est absent).
-if ! python3 -c "import gi; gi.require_version('Gtk','3.0'); gi.require_version('GtkLayerShell','0.1'); from gi.repository import GtkLayerShell" 2>/dev/null; then
-  echo "⚠ manquant : gtk-layer-shell / python-gobject (sudo pacman -S gtk-layer-shell python-gobject)"
-  echo "  → la pastille de dépôt (glisser-déposer) restera désactivée"
+# Règle polkit : les helpers omdrop (radio, répondeur mDNS, pare-feu) sans
+# demande de mot de passe. Idempotent ; sans pkexec, on indique la commande.
+RULE_SRC="$SRC/packaging/49-airdrop.rules"
+RULE_DST=/etc/polkit-1/rules.d/49-airdrop.rules
+if [[ -f $RULE_SRC ]]; then
+  if pkexec install -m 644 -o root -g root "$RULE_SRC" "$RULE_DST" 2>/dev/null; then
+    echo "✓ Règle polkit installée (helpers AirDrop sans mot de passe)"
+  else
+    echo "⚠ règle polkit absente : sudo install -m 644 \"$RULE_SRC\" \"$RULE_DST\""
+  fi
 fi
+
+# Ancienne pastille de dépôt (v1.2), retirée en v1.3 : arrête le processus
+# s'il tourne encore après une mise à jour.
+pkill -f "[a]irdrop-droppad.py" >/dev/null 2>&1 || true
 
 # Activation via l'instance Noctalia en cours (si disponible).
 if command -v noctalia >/dev/null 2>&1; then

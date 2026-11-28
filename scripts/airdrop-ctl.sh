@@ -2,16 +2,17 @@
 # Usage : airdrop-ctl.sh on|off
 #
 # Allume / éteint la fenêtre de réception AirDrop.
-#   on  : Wi-Fi prioritaire, puis omdrop on, puis répondeur mDNS AWDL
-#   off : omdrop off, attente du retour du Wi-Fi, Ethernet prioritaire,
-#         arrêt du répondeur mDNS
+#   on  : Wi-Fi prioritaire, puis omdrop on, puis répondeur mDNS AWDL,
+#         puis surveillance des fichiers reçus (ouverture automatique)
+#   off : omdrop off, attente du retour du Wi-Fi, arrêt du répondeur mDNS
+#         et de la surveillance, Ethernet prioritaire
 # Le répondeur mDNS rend la machine résolvable par l'iPhone : sans lui, il voit
 # le service _airdrop._tcp mais ne peut pas résoudre cachyos-omen-awdl.local.
 export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 RESPONDER=/usr/lib/omdrop/awdl-mdns-respond.py
-PAD="$HERE/airdrop-droppad.py"
+OPENER="$HERE/airdrop-open-watch.sh"
 LOG="${XDG_CACHE_HOME:-$HOME/.cache}/airdrop-responder.log"
 mkdir -p "$(dirname "$LOG")"
 
@@ -37,7 +38,12 @@ start_responder() {
   pgrep -f "[a]wdl-mdns-respond.py" >/dev/null && return 0
   pkexec /usr/bin/setsid -f /usr/bin/python3 "$RESPONDER" \
     --iface awdl0 --port 8771 --flags 137 >>"$LOG" 2>&1
-  echo "$(date '+%F %T') responder started (flags=137)" >>"$LOG"
+  sleep 1
+  if pgrep -f "[a]wdl-mdns-respond.py" >/dev/null; then
+    echo "$(date '+%F %T') responder started (flags=137)" >>"$LOG"
+  else
+    echo "$(date '+%F %T') responder FAILED to start" >>"$LOG"
+  fi
 }
 
 stop_responder() {
@@ -46,18 +52,18 @@ stop_responder() {
   echo "$(date '+%F %T') responder stopped" >>"$LOG"
 }
 
-# Pastille de dépôt (drag & drop de fichiers depuis Dolphin/Nautilus).
-start_pad() {
-  [[ -f $PAD ]] || return 0
-  pgrep -f "[a]irdrop-droppad.py" >/dev/null && return 0
-  setsid -f /usr/bin/python3 "$PAD" \
-    --top "${AIRDROP_PAD_TOP:-44}" --right "${AIRDROP_PAD_RIGHT:-12}" \
-    >>"$LOG" 2>&1
+# Ouvre automatiquement les fichiers reçus pendant la fenêtre.
+start_opener() {
+  [[ -f $OPENER ]] || return 0
+  pgrep -f "[a]irdrop-open-watch.sh" >/dev/null && return 0
+  setsid -f bash "$OPENER" >>"$LOG" 2>&1
+  echo "$(date '+%F %T') opener started" >>"$LOG"
 }
 
-stop_pad() {
-  pgrep -f "[a]irdrop-droppad.py" >/dev/null || return 0
-  pkill -f "[a]irdrop-droppad.py" >/dev/null 2>&1
+stop_opener() {
+  pgrep -f "[a]irdrop-open-watch.sh" >/dev/null || return 0
+  pkill -f "[a]irdrop-open-watch.sh" >/dev/null 2>&1
+  echo "$(date '+%F %T') opener stopped" >>"$LOG"
 }
 
 case "${1:-}" in
@@ -66,13 +72,13 @@ case "${1:-}" in
     wait_wifi || true
     omdrop on
     start_responder
-    start_pad
+    start_opener
     ;;
   off)
     omdrop off
     wait_wifi || true
     stop_responder
-    stop_pad
+    stop_opener
     network_mode ethernet
     ;;
   *)

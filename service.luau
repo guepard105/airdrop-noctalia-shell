@@ -100,7 +100,7 @@ local function sendFiles(paths)
   publish()
   local target = noctalia.getConfig("target") or ""
   local cmd = "AIRDROP_TARGET=" .. q(target) .. " bash " .. q(scripts .. "airdrop-send.sh")
-  -- Fichiers déposés sur la pastille (un chemin par ligne) : passés en arguments.
+  -- Fichiers déposés / envoyés depuis le menu contextuel (un chemin par ligne) : passés en arguments.
   if type(paths) == "string" and paths ~= "" then
     local count = 0
     for p in paths:gmatch("[^\n]+") do
