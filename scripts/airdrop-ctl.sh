@@ -7,7 +7,7 @@
 #   off : omdrop off, attente du retour du Wi-Fi, arrêt du répondeur mDNS
 #         et de la surveillance, Ethernet prioritaire
 # Le répondeur mDNS rend la machine résolvable par l'iPhone : sans lui, il voit
-# le service _airdrop._tcp mais ne peut pas résoudre cachyos-omen-awdl.local.
+# le service _airdrop._tcp mais ne peut pas résoudre <nom-hôte>-awdl.local.
 export PATH="$HOME/.local/bin:/usr/local/bin:$PATH"
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -19,8 +19,10 @@ mkdir -p "$(dirname "$LOG")"
 network_mode() { bash "$HERE/airdrop-network.sh" "$1" >/dev/null 2>&1; }
 
 wifi_state() {
-  nmcli -t -f DEVICE,STATE device status 2>/dev/null |
-    awk -F: '$1 == "wlan0" { print $2; exit }'
+  # Premier périphérique Wi-Fi géré par NetworkManager (pas de nom en dur :
+  # wlan0, wlp3s0, wlP2p33s0… selon la machine).
+  nmcli -t -f DEVICE,TYPE,STATE device status 2>/dev/null |
+    awk -F: '$2 == "wifi" { print $3; exit }'
 }
 
 wait_wifi() {

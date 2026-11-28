@@ -1,0 +1,12 @@
+# Fichiers générés localement
+*.log
+*.tmp
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+
+# Éditeurs
+.idea/
+.vscode/

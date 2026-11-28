@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# Désinstalle le plugin AirDrop : arrête les processus, retire le plugin, les
+# entrées de menu contextuel et, si demandé, la règle polkit.
+#
+# Usage : ./uninstall.sh [--polkit]
+#   --polkit   supprime aussi /etc/polkit-1/rules.d/49-airdrop.rules
+set -euo pipefail
+
+WITH_POLKIT=0
+for arg in "$@"; do
+  case "$arg" in
+    --polkit) WITH_POLKIT=1 ;;
+    -h|--help) sed -n '2,7p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    *) echo "option inconnue : $arg" >&2; exit 2 ;;
+  esac
+done
+
+DST="${XDG_DATA_HOME:-$HOME/.local/share}/noctalia/plugins/airdrop"
+DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
+
+if command -v noctalia >/dev/null 2>&1; then
+  noctalia msg plugins disable gilles/airdrop >/dev/null 2>&1 || true
+fi
+
+pkill -f "[a]irdrop-open-watch.sh" >/dev/null 2>&1 || true
+pkill -f "[a]irdrop-droppad.py" >/dev/null 2>&1 || true
+if pgrep -f "[a]wdl-mdns-respond.py" >/dev/null; then
+  pkexec /usr/bin/pkill -f "[a]wdl-mdns-respond.py" >/dev/null 2>&1 || true
+fi
+omdrop off >/dev/null 2>&1 || true
+
+rm -rf "$DST"
+rm -f "$DATA/kio/servicemenus/airdrop-noctalia.desktop"
+rm -f "$DATA/kio/servicemenus/gilles-airdrop.desktop"
+rm -f "$DATA/nautilus/scripts/Envoyer par AirDrop"
+command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
+
+if (( WITH_POLKIT )); then
+  pkexec rm -f /etc/polkit-1/rules.d/49-airdrop.rules || true
+fi
+
+echo "✓ AirDrop désinstallé"
+echo "  (les réglages Noctalia du plugin peuvent rester dans la configuration)"
