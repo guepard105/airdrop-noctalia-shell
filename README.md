@@ -15,8 +15,9 @@ Send and receive files with an iPhone, an iPad, or a Mac without leaving the des
   <img src="docs/apercu.png" alt="Noctalia AirDrop panel" width="300">
 </p>
 <p align="center">
-  This picture is in french because it's just an illustration, it can also be in english
+  This picture is in french because it's just an illustration, it can also be in english.
 </p>
+
 ## Table of Contents
 
 - [Features](#features)
