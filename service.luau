@@ -426,12 +426,6 @@ function onIpc(event, payload)
   elseif event == "send" then sendFiles()
   elseif event == "drop" then sendFiles(payload)
   elseif event == "refresh" then refresh()
-  elseif event == "clear_result" then
-    result = ""
-    resultClearAt = 0
-    errorMsg = ""
-    errorClearAt = 0
-    publish()
   end
 end
 

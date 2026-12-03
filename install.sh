@@ -68,13 +68,26 @@ for b in omdrop zenity notify-send; do
   if ! command -v "$b" >/dev/null 2>&1; then
     case "$b" in
       omdrop)       echo "⚠ manquant : omdrop  (https://github.com/netmojo-systems/omdrop-plugin)" ;;
-      zenity)       echo "⚠ manquant : zenity  (sudo pacman -S zenity)" ;;
-      notify-send)  echo "⚠ manquant : notify-send  (sudo pacman -S libnotify)" ;;
+      zenity)       echo "⚠ manquant : zenity  (voir ci-dessous pour l'installation)" ;;
+      notify-send)  echo "⚠ manquant : notify-send  (voir ci-dessous pour l'installation)" ;;
     esac
     missing=1
   fi
 done
 (( missing )) || echo "✓ Dépendances présentes (omdrop, zenity, notify-send)"
+
+if (( missing )); then
+  echo ""
+  echo "Pour installer les dépendances manquantes :"
+  echo "  Arch/Manjaro     : sudo pacman -S zenity libnotify"
+  echo "  Ubuntu/Debian    : sudo apt install zenity libnotify-bin"
+  echo "  Fedora           : sudo dnf install zenity libnotify"
+  echo "  openSUSE         : sudo zypper install zenity libnotify-tools"
+  echo "  Alpine           : sudo apk add zenity libnotify"
+  echo "  NixOS            : nix-shell -p zenity libnotify"
+  echo "  (omdrop doit être installé séparément : https://github.com/netmojo-systems/omdrop-plugin)"
+fi
+
 if ! command -v xdg-user-dir >/dev/null 2>&1; then
   echo "ℹ optionnel : xdg-user-dir absent (le dossier de réception retombera sur ~/Downloads)"
 fi
@@ -87,15 +100,28 @@ HELPER_SRC="$SRC/packaging/airdrop-mdns-ctl"
 HELPER_DST=/usr/lib/omdrop/airdrop-mdns-ctl
 if [[ -f $RULE_SRC && -f $HELPER_SRC ]]; then
   if (( WITH_POLKIT )); then
-    if pkexec install -D -m 755 -o root -g root "$HELPER_SRC" "$HELPER_DST" 2>/dev/null; then
+    # Essaie pkexec d'abord, puis sudo en fallback
+    install_root() {
+      local src=$1 dst=$2 mode=$3
+      if command -v pkexec >/dev/null 2>&1; then
+        pkexec install -D -m "$mode" -o root -g root "$src" "$dst" 2>/dev/null && return 0
+      fi
+      if command -v sudo >/dev/null 2>&1; then
+        sudo install -D -m "$mode" -o root -g root "$src" "$dst" 2>/dev/null && return 0
+      fi
+      return 1
+    }
+    if install_root "$HELPER_SRC" "$HELPER_DST" 755; then
       echo "✓ Helper root installé ($HELPER_DST)"
     else
-      echo "⚠ helper root non installé : pkexec install -D -m 755 -o root -g root \"$HELPER_SRC\" \"$HELPER_DST\""
+      echo "⚠ helper root non installé (pkexec/sudo échoué) : installe manuellement :"
+      echo "    sudo install -D -m 755 -o root -g root \"$HELPER_SRC\" \"$HELPER_DST\""
     fi
-    if pkexec install -m 644 -o root -g root "$RULE_SRC" "$RULE_DST" 2>/dev/null; then
+    if install_root "$RULE_SRC" "$RULE_DST" 644; then
       echo "✓ Règle polkit installée (répondeur mDNS sans mot de passe)"
     else
-      echo "⚠ règle polkit non installée : pkexec install -m 644 -o root -g root \"$RULE_SRC\" \"$RULE_DST\""
+      echo "⚠ règle polkit non installée (pkexec/sudo échoué) : installe manuellement :"
+      echo "    sudo install -m 644 -o root -g root \"$RULE_SRC\" \"$RULE_DST\""
     fi
   else
     echo "⚠ Sans --polkit : le répondeur mDNS peut demander le mot de passe."

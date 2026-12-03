@@ -51,8 +51,18 @@ rm -f "$DATA/nautilus/scripts/Envoyer par AirDrop"
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 
 if (( WITH_POLKIT )); then
-  pkexec rm -f /etc/polkit-1/rules.d/49-airdrop.rules >/dev/null 2>&1 || true
-  pkexec rm -f /usr/lib/omdrop/airdrop-mdns-ctl >/dev/null 2>&1 || true
+  remove_root() {
+    local path=$1
+    if command -v pkexec >/dev/null 2>&1; then
+      pkexec rm -f "$path" 2>/dev/null && return 0
+    fi
+    if command -v sudo >/dev/null 2>&1; then
+      sudo rm -f "$path" 2>/dev/null && return 0
+    fi
+    return 1
+  }
+  remove_root /etc/polkit-1/rules.d/49-airdrop.rules
+  remove_root /usr/lib/omdrop/airdrop-mdns-ctl
   echo "✓ Règle polkit et helper root supprimés"
 fi
 
