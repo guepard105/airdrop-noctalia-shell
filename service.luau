@@ -481,10 +481,10 @@ function update()
   end
   if errorClearAt > 0 and t >= errorClearAt then
     errorClearAt = 0
-    if not active and not pending and not sending then
-      errorMsg = ""
-      if phase == "error" then phase = "off" end
-    end
+    -- Le message d'erreur d'un envoi doit s'effacer après son délai,
+    -- indépendamment de l'état AirDrop (actif/inactif).
+    errorMsg = ""
+    if phase == "error" then phase = "off" end
   end
   handleCtlState()
   handleSendState()
