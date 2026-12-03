@@ -9,11 +9,51 @@
     },
     "glyph": {
       "label": "Icon"
+    },
+    "download_dir": {
+      "label": "Receiving folder",
+      "description": "Folder where received files are saved. Leave empty to use the system download folder (XDG, for example ~/Downloads)."
+    },
+    "auto_network": {
+      "label": "Automatic network switch",
+      "description": "Switch the default route to Wi-Fi while AirDrop is active or sending, then back to Ethernet. Disable this if you manage your own routing."
     }
   },
   "widget": {
     "show_time": {
       "label": "Show remaining time in the bar"
+    },
+    "tooltip": {
+      "off": "AirDrop off",
+      "starting": "Activating…",
+      "stopping": "Deactivating…",
+      "sending": "Sending…",
+      "error": "AirDrop error",
+      "active": "AirDrop active",
+      "visible_for": "Visible for {time}"
     }
+  },
+  "panel": {
+    "title": {
+      "off": "AirDrop off",
+      "starting": "Activating…",
+      "stopping": "Deactivating…",
+      "sending": "Sending…",
+      "error": "AirDrop error",
+      "on": "AirDrop on"
+    },
+    "subtitle": {
+      "visible_for": "Visible for {time}",
+      "visible": "Visible"
+    },
+    "toggle": "Visible to nearby devices",
+    "send": "Send a file",
+    "sending": "Sending…",
+    "sent": "Sent ✓",
+    "failed": "Failed",
+    "folder": "Receiving folder: {dir}"
+  },
+  "shortcut": {
+    "label": "AirDrop"
   }
 }

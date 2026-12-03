@@ -1,10 +1,14 @@
 // AirDrop / omdrop : autorise les membres du groupe wheel à lancer sans mot de
-// passe les helpers privilégiés utilisés par le plugin Noctalia (radio AWDL,
-// répondeur mDNS, pare-feu).
+// passe les helpers privilégiés installés par le plugin Noctalia.
 //
 // Sans cette règle, polkit redemande le mot de passe dès que son cache
 // d'authentification expire : la bascule automatique et la réception cassent
 // alors en pleine fenêtre AirDrop.
+//
+// IMPORTANT : la règle précédente autorisait /usr/bin/python3, setsid, pkill et
+// ufw pour tout le groupe wheel, ce qui équivalait à une escalade root
+// triviale (`pkexec python3 -c ...`). Seuls les exécutables root-owned sous
+// /usr/lib/omdrop/ sont désormais acceptés, en plus des actions D-Bus omdrop.
 //
 // Installation : sudo install -m 644 49-airdrop.rules /etc/polkit-1/rules.d/
 polkit.addRule(function(action, subject) {
@@ -13,15 +17,11 @@ polkit.addRule(function(action, subject) {
     }
     if (action.id == "org.freedesktop.policykit.exec") {
         var prog = action.lookup("program");
-        if (prog && (
-            prog.indexOf("/usr/lib/omdrop/") == 0 ||
-            prog == "/usr/bin/setsid" ||
-            prog == "/usr/bin/pkill" ||
-            prog == "/usr/bin/ufw" ||
-            prog == "/usr/bin/python3"
-        )) {
+        // Préfixe exact : pas de /usr/lib/omdrop-owl, pas de chemin relatif.
+        if (prog && prog.indexOf("/usr/lib/omdrop/") == 0) {
             return polkit.Result.YES;
         }
+        return polkit.Result.NOT_HANDLED;
     }
     if (action.id.indexOf("io.github.t4t5.omdrop") == 0) {
         return polkit.Result.YES;

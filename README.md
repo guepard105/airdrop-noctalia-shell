@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%2F%20Wayland-lightgrey.svg)](#prerequisites)
 [![Noctalia](https://img.shields.io/badge/Noctalia-v5.6%2B-8A2BE2.svg)](https://noctalia.dev)
-[![Version](https://img.shields.io/badge/version-1.3.0-success.svg)](plugin.toml)
+[![Version](https://img.shields.io/badge/version-1.4.0-success.svg)](plugin.toml)
 
 Plugin [Noctalia Shell](https://noctalia.dev) v5 that drives **omdrop** — the free AirDrop/AWDL implementation for Linux — directly from the bar, with an Apple-inspired interface.
 
@@ -47,7 +47,7 @@ Send and receive files with an iPhone, an iPad, or a Mac without leaving the des
   - "Send a File" button with a `zenity`, `kdialog`, or `yad` picker.
   - Result message: "Sent ✓" or "Failed".
 - **"Send via AirDrop" context menu**: right-click one or more files in **Dolphin** or **Nautilus** → immediate send. The plugin opens a discovery window if AirDrop is off, waits until a device is actually heard, sends, then closes the window and switches back to Ethernet.
-- **Automatic opening of received files**: each received file is opened with the default application, with a notification recalling its name. `.url` / `.webloc` shortcuts are never opened on their own (content supplied by the sender = phishing risk); they are only announced.
+- **Automatic opening of received files**: each received file is opened with the default application, with a notification recalling its name. `.url` / `.webloc` shortcuts and executable files are never opened on their own (content supplied by the sender = phishing risk); they are only announced. Files arrive in the folder configured by the `download_dir` setting, which defaults to the system download folder (`xdg-user-dir DOWNLOAD`, e.g. `~/Téléchargements` on a French system).
 - **Automatic network switching**: Wi-Fi takes priority as soon as AirDrop is active or a send starts; return to Ethernet as soon as AirDrop is disabled or the window expires. Wi-Fi is never turned off (AWDL needs it); only the IPv4 route metric changes, with no network interruption.
 - **Visibility to Apple devices**: the plugin launches the AWDL mDNS responder (`awdl-mdns-respond.py`) provided by omdrop, without which an iPhone sees the `_airdrop._tcp` service but cannot resolve the machine's name.
 - **Control center tile**: on/off toggle with remaining time.
@@ -85,7 +85,7 @@ cd airdrop-noctalia-shell
 1. copies the plugin to `${XDG_DATA_HOME:-~/.local/share}/noctalia/plugins/airdrop` ;
 2. installs the **Send via AirDrop** entry in Dolphin (`kio/servicemenus`) and Nautilus (`nautilus/scripts`) ;
 3. checks dependencies ;
-4. with `--polkit`, installs the polkit rule that avoids password prompts ;
+4. with `--polkit`, installs the `airdrop-mdns-ctl` root helper and the polkit rule that avoid password prompts for the mDNS responder ;
 5. enables the plugin in Noctalia.
 
 Without `--polkit`, installation is still possible: polkit will simply ask for the password again each time its cache expires (about every 5 minutes), which can interrupt a receive window.
@@ -162,6 +162,8 @@ Settings are located in **Settings → Plugins → AirDrop**:
 | Target device (`target`) | Optional device passed to `omdrop send`. |
 | Refresh interval | From 2 to 60 seconds. |
 | Icon (`glyph`) | Glyph used for the widget icon. |
+| Receiving folder (`download_dir`) | Folder where received files are saved. Empty = system download folder (`xdg-user-dir DOWNLOAD`, then `~/Downloads`). Changing it applies to new files only. |
+| Automatic network switch (`auto_network`) | On by default. Switch the default route to Wi-Fi while AirDrop is active or sending, then back to Ethernet. Disable it if you manage your own routing. |
 | Show remaining time | Option to display the remaining time in the widget. |
 
 ## AirDrop "Contacts Only"
@@ -210,11 +212,13 @@ Bash scripts provide the concrete operations:
 
 | Script | Role |
 |---|---|
-| `scripts/airdrop-ctl.sh` | Enable / disable: network → `omdrop` → mDNS responder → receive monitoring. |
-| `scripts/airdrop-send.sh` | Picker, discovery window if needed, `omdrop send`, journal and notifications. |
+| `scripts/airdrop-ctl.sh` | Enable / disable under a lock: network → `omdrop` → mDNS responder → receive monitoring, writing `ctl.state`. |
+| `scripts/airdrop-network.sh` | Wi-Fi / Ethernet route metric switch, verified against the real default route (`reset` restores automatic metrics). |
+| `scripts/airdrop-dir.sh` | Resolves and applies the receiving folder (`xdg-user-dir DOWNLOAD` by default). |
+| `scripts/airdrop-send.sh` | Picker, discovery window if needed, `omdrop send`, journal and notifications, writing `send.state`. |
 | `scripts/airdrop-menu-send.sh` | Context menu entry, via the daemon. |
 | `scripts/airdrop-open-watch.sh` | Follows the receiver journal and opens received files. |
-| `scripts/airdrop-status.sh` | Parses `omdrop status` and outputs one-line JSON. |
+| `scripts/airdrop-status.sh` | Passes through `omdrop status --json`. |
 | `scripts/airdrop-network.sh` | Wi-Fi / Ethernet switching by route metric. |
 
 ```text
@@ -229,7 +233,8 @@ Bash scripts provide the concrete operations:
 ├── docs/
 │   └── apercu.png        # panel screenshot
 ├── packaging/
-│   └── 49-airdrop.rules  # polkit rule (passwordless helpers)
+│   ├── 49-airdrop.rules  # polkit rule (only /usr/lib/omdrop/*)
+│   └── airdrop-mdns-ctl  # narrow root helper for the mDNS responder
 ├── install.sh
 ├── uninstall.sh
 ├── LICENSE
@@ -287,7 +292,7 @@ Bash scripts provide the concrete operations:
 
 ## Security
 
-- **polkit rule** (`packaging/49-airdrop.rules`): it allows members of the `wheel` group to run, without a password, only the omdrop helpers (`/usr/lib/omdrop/*`), `setsid`, `pkill`, `ufw` and `python3` via `pkexec`. This is what makes automatic switching reliable. It is installed only with `./install.sh --polkit` (or manually) and can be removed with `./uninstall.sh --polkit`.
+- **polkit rule** (`packaging/49-airdrop.rules`): it allows members of the `wheel` group to run, without a password, only root-owned executables under `/usr/lib/omdrop/` via `pkexec` (in practice the dedicated `airdrop-mdns-ctl` helper), plus the existing omdrop D-Bus actions. Earlier versions also allowed `python3`, `setsid`, `pkill` and `ufw`, which was a trivial root escalation; that has been removed. It is installed only with `./install.sh --polkit` (or manually) and can be removed with `./uninstall.sh --polkit`.
 - **Self-signed identity**: AirDrop private keys stay in `~/.omdrop/keys` (mode 600). Never share them in a bug report.
 - **Automatic opening**: only ordinary files are opened; `.url` / `.webloc` shortcuts are deliberately ignored.
 - **Network**: the switch only changes the IPv4 route metric of NetworkManager connections; no connection is cut.

@@ -4,8 +4,9 @@
 # Relancer ce script met simplement le plugin à jour.
 #
 # Usage : ./install.sh [--polkit]
-#   --polkit   installe /etc/polkit-1/rules.d/49-airdrop.rules, qui évite les
-#              demandes de mot de passe pour les helpers omdrop (recommandé).
+#   --polkit   installe /etc/polkit-1/rules.d/49-airdrop.rules et le helper
+#              root /usr/lib/omdrop/airdrop-mdns-ctl, qui évitent les demandes
+#              de mot de passe pour le répondeur mDNS (recommandé).
 set -euo pipefail
 
 WITH_POLKIT=0
@@ -13,7 +14,7 @@ for arg in "$@"; do
   case "$arg" in
     --polkit) WITH_POLKIT=1 ;;
     -h|--help)
-      sed -n '2,10p' "$0" | sed 's/^# \{0,1\}//'
+      sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'
       exit 0
       ;;
     *) echo "option inconnue : $arg" >&2; exit 2 ;;
@@ -74,21 +75,31 @@ for b in omdrop zenity notify-send; do
   fi
 done
 (( missing )) || echo "✓ Dépendances présentes (omdrop, zenity, notify-send)"
+if ! command -v xdg-user-dir >/dev/null 2>&1; then
+  echo "ℹ optionnel : xdg-user-dir absent (le dossier de réception retombera sur ~/Downloads)"
+fi
 
-# Règle polkit : helpers omdrop (radio AWDL, répondeur mDNS, pare-feu) sans
-# demande de mot de passe. Sans elle, polkit redemande l'authentification dès
-# que son cache expire, ce qui casse la bascule automatique.
+# Répondeur mDNS : helper root étroit + règle polkit. Sans eux, chaque
+# démarrage du répondeur redemande le mot de passe dès que le cache expire.
 RULE_SRC="$SRC/packaging/49-airdrop.rules"
 RULE_DST=/etc/polkit-1/rules.d/49-airdrop.rules
-if [[ -f $RULE_SRC ]]; then
+HELPER_SRC="$SRC/packaging/airdrop-mdns-ctl"
+HELPER_DST=/usr/lib/omdrop/airdrop-mdns-ctl
+if [[ -f $RULE_SRC && -f $HELPER_SRC ]]; then
   if (( WITH_POLKIT )); then
-    if pkexec install -m 644 -o root -g root "$RULE_SRC" "$RULE_DST" 2>/dev/null; then
-      echo "✓ Règle polkit installée (helpers AirDrop sans mot de passe)"
+    if pkexec install -D -m 755 -o root -g root "$HELPER_SRC" "$HELPER_DST" 2>/dev/null; then
+      echo "✓ Helper root installé ($HELPER_DST)"
     else
-      echo "⚠ règle polkit non installée : sudo install -m 644 \"$RULE_SRC\" \"$RULE_DST\""
+      echo "⚠ helper root non installé : pkexec install -D -m 755 -o root -g root \"$HELPER_SRC\" \"$HELPER_DST\""
+    fi
+    if pkexec install -m 644 -o root -g root "$RULE_SRC" "$RULE_DST" 2>/dev/null; then
+      echo "✓ Règle polkit installée (répondeur mDNS sans mot de passe)"
+    else
+      echo "⚠ règle polkit non installée : pkexec install -m 644 -o root -g root \"$RULE_SRC\" \"$RULE_DST\""
     fi
   else
-    echo "ℹ Règle polkit laissée en l'état (recommandé : ./install.sh --polkit)"
+    echo "⚠ Sans --polkit : le répondeur mDNS peut demander le mot de passe."
+    echo "   Recommandé : ./install.sh --polkit"
   fi
 fi
 
@@ -112,4 +123,20 @@ Ensuite :
   1. Ajoute le widget « AirDrop » via le sélecteur de widgets de la barre.
   2. (Optionnel) Ajoute la tuile « AirDrop » dans le centre de contrôle.
   3. Vérifie le statut :  noctalia msg plugin gilles/airdrop:daemon all refresh
+EOF
+
+# Dossier de réception effectif (le réglage se change dans Paramètres → Plugins).
+if command -v omdrop >/dev/null 2>&1; then
+  RECV_DIR=$(omdrop dir 2>/dev/null || true)
+elif command -v xdg-user-dir >/dev/null 2>&1; then
+  RECV_DIR=$(xdg-user-dir DOWNLOAD 2>/dev/null || true)
+else
+  RECV_DIR="$HOME/Downloads"
+fi
+
+cat <<EOF
+
+Dossier de réception : ${RECV_DIR:-$HOME/Downloads}
+  Réglable dans Paramètres → Plugins → AirDrop → « Dossier de réception »
+  (laisser vide = dossier de téléchargement du système).
 EOF

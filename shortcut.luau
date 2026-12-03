@@ -1,10 +1,12 @@
 -- Tuile « AirDrop » du centre de contrôle (bascule on/off)
 local SRC = "shortcut"
-local active, remaining = false, 0
+local active, pending, remaining = false, false, 0
 local seq = 0
 
 local function fmt(t)
-  return string.format("%d:%02d", t // 60, t % 60)
+  local h, m, s = t // 3600, (t % 3600) // 60, t % 60
+  if h > 0 then return string.format("%d:%02d:%02d", h, m, s) end
+  return string.format("%d:%02d", m, s)
 end
 
 local function request(action)
@@ -13,18 +15,30 @@ local function request(action)
 end
 
 local function render()
-  shortcut.setLabel((active and remaining > 0) and ("AirDrop · " .. fmt(remaining)) or "AirDrop")
+  local label = noctalia.tr("shortcut.label")
+  if active and remaining > 0 then
+    label = label .. " · " .. fmt(remaining)
+  end
+  shortcut.setLabel(label)
   local glyph = noctalia.getConfig("glyph") or "radar-2"
   shortcut.setIcon(glyph, glyph)
   shortcut.setActive(active)
+  shortcut.setEnabled(not pending)
 end
 
-active = noctalia.state.get("active") == true
-remaining = tonumber(noctalia.state.get("remaining")) or 0
-noctalia.state.watch("active", function(v) active = (v == true); render() end)
-noctalia.state.watch("remaining", function(v) remaining = tonumber(v) or 0; render() end)
+local function pull()
+  active = noctalia.state.get("active") == true
+  pending = noctalia.state.get("pending") == true
+  remaining = tonumber(noctalia.state.get("remaining")) or 0
+end
+
+pull()
+for _, key in ipairs({ "active", "pending", "remaining" }) do
+  noctalia.state.watch(key, function() pull(); render() end)
+end
 render()
 
 function onClick()
+  if pending then return end
   request("toggle")
 end

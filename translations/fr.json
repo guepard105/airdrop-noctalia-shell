@@ -9,11 +9,51 @@
     },
     "glyph": {
       "label": "Icône"
+    },
+    "download_dir": {
+      "label": "Dossier de réception",
+      "description": "Dossier où sont enregistrés les fichiers reçus. Laisser vide pour utiliser le dossier de téléchargement du système (XDG, par exemple ~/Téléchargements)."
+    },
+    "auto_network": {
+      "label": "Bascule réseau automatique",
+      "description": "Fait passer la route par défaut sur le Wi-Fi pendant qu'AirDrop est actif ou qu'un envoi est en cours, puis revient à l'Ethernet. Désactiver si vous gérez votre routage vous-même."
     }
   },
   "widget": {
     "show_time": {
       "label": "Afficher le temps restant dans la barre"
+    },
+    "tooltip": {
+      "off": "AirDrop désactivé",
+      "starting": "Activation…",
+      "stopping": "Désactivation…",
+      "sending": "Envoi en cours…",
+      "error": "Erreur AirDrop",
+      "active": "AirDrop activé",
+      "visible_for": "Visible pendant {time}"
     }
+  },
+  "panel": {
+    "title": {
+      "off": "AirDrop désactivé",
+      "starting": "Activation…",
+      "stopping": "Désactivation…",
+      "sending": "Envoi en cours…",
+      "error": "Erreur AirDrop",
+      "on": "AirDrop activé"
+    },
+    "subtitle": {
+      "visible_for": "Visible pendant {time}",
+      "visible": "Visible"
+    },
+    "toggle": "Visible par les appareils proches",
+    "send": "Envoyer un fichier",
+    "sending": "Envoi en cours…",
+    "sent": "Envoyé ✓",
+    "failed": "Échec",
+    "folder": "Dossier de réception : {dir}"
+  },
+  "shortcut": {
+    "label": "AirDrop"
   }
 }

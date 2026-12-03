@@ -4,7 +4,7 @@ local SRC = "widget"
 local PANEL = "gilles/airdrop:panel"
 local BLUE = "#0a84ff"
 
-local active, remaining = false, 0
+local active, pending, phase, remaining, sending = false, false, "off", 0, false
 local seq = 0
 
 local function fmt(t)
@@ -18,39 +18,60 @@ local function request(action)
   noctalia.state.set("request", SRC .. ":" .. action .. ":" .. noctalia.formatTime("%s") .. ":" .. seq)
 end
 
+local function tooltip()
+  if pending then
+    return noctalia.tr(phase == "stopping" and "widget.tooltip.stopping" or "widget.tooltip.starting")
+  end
+  if sending or phase == "sending" then
+    return noctalia.tr("widget.tooltip.sending")
+  end
+  if phase == "error" then
+    return noctalia.tr("widget.tooltip.error")
+  end
+  if active then
+    if remaining > 0 then
+      return noctalia.tr("widget.tooltip.active") .. " — "
+        .. noctalia.tr("widget.tooltip.visible_for", { time = fmt(remaining) })
+    end
+    return noctalia.tr("widget.tooltip.active")
+  end
+  return noctalia.tr("widget.tooltip.off")
+end
+
 local function render()
   barWidget.setGlyph(noctalia.getConfig("glyph") or "radar-2")
-  barWidget.setGlyphColor(active and BLUE or "on_surface")
+  barWidget.setGlyphColor((active and not pending and phase == "on") and BLUE or "on_surface")
   local showTime = noctalia.getConfig("show_time")
   if active and remaining > 0 and showTime ~= false then
     barWidget.setText(fmt(remaining))
   else
     barWidget.setText("")
   end
-  if active then
-    barWidget.setTooltip(remaining > 0 and ("AirDrop activé — visible pendant " .. fmt(remaining)) or "AirDrop activé")
-  else
-    barWidget.setTooltip("AirDrop désactivé")
-  end
+  barWidget.setTooltip(tooltip())
 end
 
-active = noctalia.state.get("active") == true
-remaining = tonumber(noctalia.state.get("remaining")) or 0
+local function pull()
+  active = noctalia.state.get("active") == true
+  pending = noctalia.state.get("pending") == true
+  phase = noctalia.state.get("phase") or "off"
+  remaining = tonumber(noctalia.state.get("remaining")) or 0
+  sending = noctalia.state.get("sending") == true
+end
 
-noctalia.state.watch("active", function(v) active = (v == true); render() end)
-noctalia.state.watch("remaining", function(v) remaining = tonumber(v) or 0; render() end)
+pull()
+
+for _, key in ipairs({ "active", "pending", "phase", "remaining", "sending" }) do
+  noctalia.state.watch(key, function() pull(); render() end)
+end
 
 function update()
   noctalia.setUpdateInterval(2000)
+  pull()
   render()
 end
 
 function onClick()
-  if noctalia.togglePanel then
-    noctalia.togglePanel(PANEL)
-  else
-    noctalia.runAsync("noctalia msg panel-toggle " .. PANEL)
-  end
+  noctalia.togglePanel(PANEL)
 end
 
 function onRightClick()

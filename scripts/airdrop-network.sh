@@ -1,13 +1,21 @@
 #!/usr/bin/env bash
-# Usage : airdrop-network.sh wifi|ethernet
+# Usage : airdrop-network.sh wifi|ethernet|reset
 #
 # Règle AirDrop :
 #   - AirDrop actif (réception) ou envoi en cours -> Wi-Fi prioritaire
 #   - AirDrop inactif                            -> Ethernet prioritaire
+#   - reset                                      -> métriques automatiques
 #
-# On ne coupe jamais le Wi-Fi : AWDL (awdl0) en a besoin même pour émettre.
-# On joue donc sur la métrique de route IPv4 des connexions NetworkManager :
-# la plus petite métrique gagne la route par défaut.
+# On ne coupe jamais une interface : AWDL (awdl0) a besoin du Wi-Fi même pour
+# émettre. On joue sur la métrique de route IPv4 des connexions
+# NetworkManager : la plus petite métrique gagne la route par défaut.
+#
+# Le script ne rend la main avec succès que si la route par défaut est
+# réellement passée sur l'interface demandée. Sans cela, `airdrop-ctl.sh on`
+# continuerait alors que le trafic sort encore par le câble.
+#
+# Le réglage du plugin `auto_network` peut désactiver toute bascule : dans ce
+# cas le service passe AIRDROP_AUTO_NETWORK=0 et le script ne touche à rien.
 set -uo pipefail
 export PATH="/usr/local/bin:/usr/bin:$PATH"
 
@@ -15,39 +23,127 @@ MODE="${1:-}"
 case "$MODE" in
   wifi)     WIFI_METRIC=100; ETH_METRIC=700 ;;
   ethernet) WIFI_METRIC=700; ETH_METRIC=100 ;;
-  *) echo "usage: $0 wifi|ethernet" >&2; exit 2 ;;
+  reset)    WIFI_METRIC=""; ETH_METRIC="" ;;
+  *) echo "usage: $0 wifi|ethernet|reset" >&2; exit 2 ;;
 esac
 
 LOG="${XDG_CACHE_HOME:-$HOME/.cache}/airdrop-widget.log"
 mkdir -p "$(dirname "$LOG")"
 log() { echo "$(date '+%F %T') [network] $*" >>"$LOG"; }
 
-mapfile -t WIFI_CONNS < <(nmcli -t -f NAME,TYPE connection show 2>/dev/null |
-  awk -F: '$2 == "802-11-wireless" { print $1 }')
-mapfile -t ETH_CONNS < <(nmcli -t -f NAME,TYPE connection show 2>/dev/null |
-  awk -F: '$2 == "802-3-ethernet" { print $1 }')
-
-if (( ${#WIFI_CONNS[@]} == 0 )); then
-  log "aucune connexion Wi-Fi connue, rien à faire"
+if [[ ${AIRDROP_AUTO_NETWORK:-1} == 0 ]]; then
+  log "bascule automatique désactivée (auto_network=0)"
   exit 0
 fi
 
-for c in "${WIFI_CONNS[@]}"; do
-  nmcli connection modify "$c" ipv4.route-metric "$WIFI_METRIC" >/dev/null 2>&1
-done
-for c in "${ETH_CONNS[@]}"; do
-  nmcli connection modify "$c" ipv4.route-metric "$ETH_METRIC" >/dev/null 2>&1
-done
+if ! command -v nmcli >/dev/null 2>&1; then
+  log "nmcli introuvable, bascule réseau impossible"
+  exit 1
+fi
+
+# UUID,TYPE : aucun des deux ne contient de « : », contrairement aux noms de
+# connexion que `nmcli -t` échappe en « \: ».
+mapfile -t CONNS < <(nmcli -t -f UUID,TYPE connection show 2>/dev/null |
+  awk -F: 'NF >= 2 && $2 != "" { print $1 "\t" $2 }')
+
+wifi_dev() {
+  nmcli -t -f DEVICE,TYPE,STATE device status 2>/dev/null |
+    awk -F: '$2 == "wifi" && $3 == "connected" { print $1; exit }'
+}
+eth_dev() {
+  nmcli -t -f DEVICE,TYPE,STATE device status 2>/dev/null |
+    awk -F: '$2 == "ethernet" && $3 == "connected" { print $1; exit }'
+}
+route_dev() {
+  ip -4 route show default 2>/dev/null |
+    awk '$1 == "default" { for (i = 1; i <= NF; i++) if ($i == "dev") { print $(i + 1); exit } }'
+}
+
+# Applique la métrique aux connexions du type voulu, sans réécrire une valeur
+# identique (chaque `connection modify` provoque une écriture DBus et disque).
+set_metric() {
+  local want_type=$1 metric=$2 uuid type cur
+  [[ -n $metric ]] || return 0
+  for line in "${CONNS[@]}"; do
+    IFS=$'\t' read -r uuid type <<<"$line"
+    [[ $type == "$want_type" ]] || continue
+    cur=$(nmcli -g ipv4.route-metric connection show "$uuid" 2>/dev/null)
+    [[ $cur == "$metric" ]] && continue
+    nmcli connection modify "$uuid" ipv4.route-metric "$metric" >/dev/null 2>&1 ||
+      log "échec métrique $metric sur $uuid"
+  done
+}
+
+clear_metric() {
+  local uuid type
+  for line in "${CONNS[@]}"; do
+    IFS=$'\t' read -r uuid type <<<"$line"
+    case "$type" in
+      802-11-wireless|802-3-ethernet)
+        nmcli connection modify "$uuid" -ipv4.route-metric >/dev/null 2>&1 ||
+          log "échec remise à zéro de $uuid"
+        ;;
+    esac
+  done
+}
 
 # `device reapply` applique la nouvelle métrique sur place : pas de coupure,
 # pas de bail DHCP perdu (contrairement à `connection up`).
-while IFS=: read -r _ type dev; do
-  case "$type" in
-    802-11-wireless|802-3-ethernet)
-      [[ -n $dev ]] && nmcli device reapply "$dev" >/dev/null 2>&1
-      ;;
-  esac
-done < <(nmcli -t -f NAME,TYPE,DEVICE connection show --active 2>/dev/null)
+reapply() {
+  local type dev
+  while IFS=: read -r type dev; do
+    [[ -n $dev ]] && nmcli device reapply "$dev" >/dev/null 2>&1
+  done < <(nmcli -t -f TYPE,DEVICE connection show --active 2>/dev/null)
+}
 
-sleep 1
-log "mode=$MODE wifi_metric=$WIFI_METRIC eth_metric=$ETH_METRIC route=[$(ip route show default | tr '\n' ' ')]"
+# Attend que la route par défaut appartienne réellement à l'interface visée.
+wait_route() {
+  local want=$1 i cur
+  for i in $(seq 1 30); do
+    cur=$(route_dev)
+    [[ $cur == "$want" ]] && return 0
+    sleep 0.5
+  done
+  return 1
+}
+
+case "$MODE" in
+  reset)
+    clear_metric
+    reapply
+    sleep 1
+    log "reset route=[$(ip route show default 2>/dev/null | tr '\n' ' ')]"
+    exit 0
+    ;;
+  wifi)
+    wd=$(wifi_dev)
+    if [[ -z $wd ]]; then
+      log "mode=wifi impossible : aucun périphérique Wi-Fi connecté"
+      exit 1
+    fi
+    set_metric 802-11-wireless "$WIFI_METRIC"
+    set_metric 802-3-ethernet "$ETH_METRIC"
+    reapply
+    if ! wait_route "$wd"; then
+      log "mode=wifi échoué : route par défaut encore sur $(route_dev)"
+      exit 1
+    fi
+    log "mode=wifi dev=$wd route=[$(ip route show default 2>/dev/null | tr '\n' ' ')]"
+    ;;
+  ethernet)
+    ed=$(eth_dev)
+    if [[ -z $ed ]]; then
+      # Ne jamais dégrader le Wi-Fi sans route Ethernet de secours.
+      log "mode=ethernet ignoré : aucun périphérique Ethernet connecté"
+      exit 0
+    fi
+    set_metric 802-3-ethernet "$ETH_METRIC"
+    set_metric 802-11-wireless "$WIFI_METRIC"
+    reapply
+    if ! wait_route "$ed"; then
+      log "mode=ethernet : route par défaut encore sur $(route_dev)"
+      exit 1
+    fi
+    log "mode=ethernet dev=$ed route=[$(ip route show default 2>/dev/null | tr '\n' ' ')]"
+    ;;
+esac

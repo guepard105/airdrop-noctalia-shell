@@ -1,0 +1,87 @@
+#!/bin/sh
+# Helper root du répondeur mDNS AirDrop.
+#
+# Installé dans /usr/lib/omdrop/airdrop-mdns-ctl (mode 755, root:root) par
+# `install.sh --polkit`. La règle polkit n'autorise que les exécutables de ce
+# dossier : ce script est donc le seul point d'entrée privilégié, et il
+# n'accepte ni chemin ni argument arbitraire.
+#
+# Commandes : start | stop | status
+set -eu
+
+PIDFILE=/run/airdrop-mdns.pid
+LOGFILE=/run/airdrop-mdns.log
+RESPONDER=/usr/lib/omdrop/awdl-mdns-respond.py
+PYTHON=/usr/bin/python3
+
+if [ "$(id -u)" -ne 0 ]; then
+    echo "airdrop-mdns-ctl : doit être lancé en root (via pkexec)" >&2
+    exit 2
+fi
+
+if [ "$#" -ne 1 ]; then
+    echo "usage: $0 start|stop|status" >&2
+    exit 2
+fi
+
+pid_alive() {
+    [ -f "$PIDFILE" ] || return 1
+    pid=$(cat "$PIDFILE" 2>/dev/null || true)
+    [ -n "$pid" ] && kill -0 "$pid" 2>/dev/null
+}
+
+find_responder() {
+    pgrep -f '[a]wdl-mdns-respond.py' 2>/dev/null | head -n 1
+}
+
+case "$1" in
+    start)
+        pid_alive && exit 0
+        # Un répondeur orphelin (pidfile perdu) compte comme démarré.
+        pid=$(find_responder || true)
+        if [ -n "$pid" ]; then
+            echo "$pid" >"$PIDFILE"
+            exit 0
+        fi
+        [ -x "$RESPONDER" ] || { echo "répondeur introuvable : $RESPONDER" >&2; exit 1; }
+        setsid -f "$PYTHON" "$RESPONDER" --iface awdl0 --port 8771 --flags 137 \
+            </dev/null >>"$LOGFILE" 2>&1
+        i=0
+        while [ "$i" -lt 20 ]; do
+            pid=$(find_responder || true)
+            if [ -n "$pid" ]; then
+                echo "$pid" >"$PIDFILE"
+                exit 0
+            fi
+            sleep 0.1
+            i=$((i + 1))
+        done
+        exit 1
+        ;;
+    stop)
+        if pid_alive; then
+            pid=$(cat "$PIDFILE")
+            kill -TERM "$pid" 2>/dev/null || true
+            i=0
+            while [ "$i" -lt 20 ] && kill -0 "$pid" 2>/dev/null; do
+                sleep 0.1
+                i=$((i + 1))
+            done
+            kill -KILL "$pid" 2>/dev/null || true
+        fi
+        rm -f "$PIDFILE"
+        # Nettoyage des orphelins, motif exact uniquement.
+        pgrep -f '[a]wdl-mdns-respond.py' 2>/dev/null | while read -r p; do
+            kill -TERM "$p" 2>/dev/null || true
+        done
+        exit 0
+        ;;
+    status)
+        pid_alive && exit 0
+        exit 1
+        ;;
+    *)
+        echo "usage: $0 start|stop|status" >&2
+        exit 2
+        ;;
+esac
