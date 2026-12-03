@@ -105,6 +105,8 @@ end
 function onOpen(_context)
   isOpen = true
   pull()
+  -- Efface le message de résultat précédent (succès/échec d'envoi) à l'ouverture
+  noctalia.state.set("request", SRC .. ":clear_result:" .. noctalia.formatTime("%s") .. ":1")
   render()
 end
 

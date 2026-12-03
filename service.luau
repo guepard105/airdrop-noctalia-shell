@@ -397,7 +397,7 @@ end
 -- Requêtes envoyées par les autres entrées : "<source>:<action>:<epoch>:<n>"
 noctalia.state.watch("request", function(value)
   if type(value) ~= "string" then return end
-  local _, action, epoch = value:match("^(%a+):(%a+):(%d+):")
+  local _, action, epoch = value:match("^(%a+):([%w_]+):(%d+):")
   if not action or (now() - (tonumber(epoch) or 0)) > 10 then return end
   if action == "toggle" then
     local current = pending and desired or active
@@ -405,7 +405,14 @@ noctalia.state.watch("request", function(value)
   elseif action == "on" then requestOp("on")
   elseif action == "off" then requestOp("off")
   elseif action == "send" then sendFiles()
-  elseif action == "refresh" then refresh() end
+  elseif action == "refresh" then refresh()
+  elseif action == "clear_result" then
+    result = ""
+    resultClearAt = 0
+    errorMsg = ""
+    errorClearAt = 0
+    publish()
+  end
 end)
 
 -- IPC : noctalia msg plugin gilles/airdrop:daemon all toggle|on|off|send|drop|refresh
@@ -418,7 +425,14 @@ function onIpc(event, payload)
   elseif event == "off" then requestOp("off")
   elseif event == "send" then sendFiles()
   elseif event == "drop" then sendFiles(payload)
-  elseif event == "refresh" then refresh() end
+  elseif event == "refresh" then refresh()
+  elseif event == "clear_result" then
+    result = ""
+    resultClearAt = 0
+    errorMsg = ""
+    errorClearAt = 0
+    publish()
+  end
 end
 
 function onConfigChanged()
