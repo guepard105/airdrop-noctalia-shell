@@ -213,6 +213,8 @@ local function startOp(op)
   pending = true
   desired = (op == "on")
   phase = desired and "starting" or "stopping"
+  result = ""
+  resultClearAt = 0
   errorMsg = ""
   errorClearAt = 0
   local args = (op == "on") and " on 10m" or " off"
@@ -340,6 +342,7 @@ local function handleSendState()
   if now() - sendStart > 6 * 3600 then
     sending = false
     result = "error"
+    resultClearAt = now() + 10
     errorMsg = "envoi interrompu"
     errorClearAt = now() + 10
     requestRefreshIn(0.5)
@@ -362,6 +365,7 @@ local function handleSendState()
     resultClearAt = 0
   else
     result = "error"
+    resultClearAt = now() + 10
     if st.message ~= "" then errorMsg = st.message end
     errorClearAt = now() + 10
   end
