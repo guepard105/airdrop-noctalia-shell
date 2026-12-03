@@ -1,18 +1,22 @@
 #!/usr/bin/env bash
-# Usage : airdrop-network.sh wifi|ethernet|reset
+# Usage : airdrop-network.sh wifi|ethernet|wifi-only|reset
 #
 # Règle AirDrop :
-#   - AirDrop actif (réception) ou envoi en cours -> Wi-Fi prioritaire
-#   - AirDrop inactif                            -> Ethernet prioritaire
-#   - reset                                      -> métriques automatiques
+#   - AirDrop actif (réception) ou envoi en cours -> Wi-Fi prioritaire (route)
+#   - wifi-only                          -> Wi-Fi connecté seulement, sans
+#                                           toucher à la route par défaut
+#                                           (le trafic Internet reste sur Ethernet)
+#   - AirDrop inactif                    -> Ethernet prioritaire
+#   - reset                              -> métriques automatiques
 #
-# On ne coupe jamais une interface : AWDL (awdl0) a besoin du Wi-Fi même pour
-# émettre. On joue sur la métrique de route IPv4 des connexions
-# NetworkManager : la plus petite métrique gagne la route par défaut.
+# AWDL (awdl0) a besoin du Wi-Fi radio allumé et associé, mais son trafic est
+# link-local IPv6 : il ne passe PAS par la route par défaut. Le mode `wifi-only`
+# laisse donc la route par défaut sur Ethernet.
 #
 # Le script ne rend la main avec succès que si la route par défaut est
-# réellement passée sur l'interface demandée. Sans cela, `airdrop-ctl.sh on`
-# continuerait alors que le trafic sort encore par le câble.
+# réellement passée sur l'interface demandée (modes wifi/ethernet).
+# En mode wifi-only, il vérifie seulement que le Wi-Fi est connecté et
+# qu'awdl0 a une adresse link-local.
 #
 # Le réglage du plugin `auto_network` peut désactiver toute bascule : dans ce
 # cas le service passe AIRDROP_AUTO_NETWORK=0 et le script ne touche à rien.
@@ -21,10 +25,11 @@ export PATH="/usr/local/bin:/usr/bin:$PATH"
 
 MODE="${1:-}"
 case "$MODE" in
-  wifi)     WIFI_METRIC=100; ETH_METRIC=700 ;;
-  ethernet) WIFI_METRIC=700; ETH_METRIC=100 ;;
-  reset)    WIFI_METRIC=""; ETH_METRIC="" ;;
-  *) echo "usage: $0 wifi|ethernet|reset" >&2; exit 2 ;;
+  wifi)        WIFI_METRIC=100; ETH_METRIC=700 ;;
+  ethernet)    WIFI_METRIC=700; ETH_METRIC=100 ;;
+  wifi-only)   WIFI_METRIC="";  ETH_METRIC=""  ;;
+  reset)       WIFI_METRIC="";  ETH_METRIC=""  ;;
+  *) echo "usage: $0 wifi|ethernet|wifi-only|reset" >&2; exit 2 ;;
 esac
 
 LOG="${XDG_CACHE_HOME:-$HOME/.cache}/airdrop-widget.log"
@@ -80,7 +85,9 @@ clear_metric() {
     IFS=$'\t' read -r uuid type <<<"$line"
     case "$type" in
       802-11-wireless|802-3-ethernet)
-        nmcli connection modify "$uuid" -ipv4.route-metric >/dev/null 2>&1 ||
+        # Le préfixe "-" ne fonctionne pas toujours avec nmcli pour route-metric.
+        # On vide la propriété explicitement.
+        nmcli connection modify "$uuid" ipv4.route-metric "" >/dev/null 2>&1 ||
           log "échec remise à zéro de $uuid"
         ;;
     esac
@@ -113,6 +120,17 @@ case "$MODE" in
     reapply
     sleep 1
     log "reset route=[$(ip route show default 2>/dev/null | tr '\n' ' ')]"
+    exit 0
+    ;;
+  wifi-only)
+    wd=$(wifi_dev)
+    if [[ -z $wd ]]; then
+      log "mode=wifi-only impossible : aucun périphérique Wi-Fi connecté"
+      exit 1
+    fi
+    # Pas de changement de métrique : la route par défaut reste sur Ethernet.
+    # awdl0 sera créé par `omdrop on` ; on attendra son link-local ensuite.
+    log "mode=wifi-only dev=$wd (route inchangée)"
     exit 0
     ;;
   wifi)

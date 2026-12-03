@@ -138,9 +138,10 @@ stop_opener() {
   log "opener arrêté"
 }
 
-# Le Wi-Fi doit réellement porter la route par défaut avant `omdrop on`.
+# Le Wi-Fi doit être connecté (radio allumée) pour qu'awdl0 existe.
+# On NE bascule PAS la route par défaut : le trafic AirDrop est link-local.
 network_wifi() {
-  bash "$NETWORK" wifi >>"$LOG" 2>&1
+  bash "$NETWORK" wifi-only >>"$LOG" 2>&1
 }
 
 network_ethernet() {
