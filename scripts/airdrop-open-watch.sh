@@ -120,15 +120,29 @@ open_one() {
 }
 
 handle_line() {
-  local line=$1 rest n name dir opened=0 rc skipped=() f
+  local line=$1 rest n name dir opened=0 rc skipped=() f is_link=0
   case "$line" in
-    *": stored "*) ;;
+    # Fichiers : « upload TID: stored NOM » et « upload TID (k/n): stored NOM ».
+    *": stored "*)
+      rest=${line#*: stored }
+      ;;
+    # Un lien : « link stored as NOM.url -> URL ». Le nom seul nous intéresse ;
+    # l'URL est relue dans le fichier, qui peut seul dire ce qu'il contient.
+    *"link stored as "*)
+      rest=${line#*link stored as }
+      rest=${rest%% ->*}
+      is_link=1
+      ;;
     *) return 0 ;;
   esac
-  rest=${line#*: stored }
   dir=$(resolve_dir)
   local -a names=()
-  IFS=',' read -ra names <<<"$rest"
+  if (( is_link )); then
+    # Un seul nom, qui peut contenir des espaces : pas de découpage sur « , ».
+    names=("$rest")
+  else
+    IFS=',' read -ra names <<<"$rest"
+  fi
   for n in "${names[@]}"; do
     n="${n#"${n%%[![:space:]]*}"}"
     n="${n%"${n##*[![:space:]]}"}"
