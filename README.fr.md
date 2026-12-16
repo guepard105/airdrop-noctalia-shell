@@ -84,9 +84,10 @@ cd airdrop-noctalia-shell
 
 1. copie le plugin dans `${XDG_DATA_HOME:-~/.local/share}/noctalia/plugins/airdrop` ;
 2. installe l'entrée **Envoyer par AirDrop** dans Dolphin (`kio/servicemenus`) et Nautilus (`nautilus/scripts`) ;
-3. vérifie les dépendances ;
-4. avec `--polkit`, installe le helper root `airdrop-mdns-ctl` et la règle polkit qui évitent les demandes de mot de passe pour le répondeur mDNS ;
-5. active le plugin dans Noctalia.
+3. enregistre `airdrop-noctalia-link.desktop` comme handler des liens `.url` / `.webloc`, pour qu'un double-clic sur un lien reçu ouvre le navigateur (le handler d'omdrop appelle `omarchy-launch-browser`, absent hors Omarchy) ;
+4. vérifie les dépendances ;
+5. avec `--polkit`, installe le helper root `airdrop-mdns-ctl` et la règle polkit qui évitent les demandes de mot de passe pour le répondeur mDNS ;
+6. active le plugin dans Noctalia.
 
 Sans `--polkit`, l'installation reste possible : polkit redemandera simplement le mot de passe à chaque expiration de son cache (toutes les ~5 minutes), ce qui peut interrompre une fenêtre de réception.
 
@@ -164,6 +165,7 @@ Les réglages se trouvent dans **Paramètres → Plugins → AirDrop** :
 | Icône (`glyph`) | Glyphe utilisé pour l'icône du widget. |
 | Dossier de réception (`download_dir`) | Dossier où sont enregistrés les fichiers reçus. Vide = dossier de téléchargement du système (`xdg-user-dir DOWNLOAD`, puis `~/Downloads`). Le changement ne s'applique qu'aux nouveaux fichiers. |
 | Bascule réseau automatique (`auto_network`) | Activée par défaut. Fait passer la route par défaut sur le Wi-Fi pendant qu'AirDrop est actif ou qu'un envoi est en cours, puis revient à l'Ethernet. À désactiver si vous gérez votre routage vous-même. |
+| Ouvrir les liens reçus (`open_links`) | Activé par défaut. Un lien web reçu (`.url` / `.webloc`) s'ouvre dans le navigateur dès son arrivée. Le décocher pour recevoir une notification avec un bouton **Ouvrir**. Seuls les liens `http(s)` sont jamais ouverts. |
 | Afficher le temps restant | Option d'affichage du temps restant dans le widget. |
 
 ## AirDrop « Contacts uniquement »
@@ -215,7 +217,8 @@ Les scripts Bash fournissent les opérations concrètes :
 | `scripts/airdrop-ctl.sh` | Activation / désactivation sous verrou : réseau → `omdrop` → répondeur mDNS → surveillance des réceptions, avec écriture de `ctl.state`. |
 | `scripts/airdrop-send.sh` | Sélection, fenêtre de découverte si besoin, `omdrop send`, journal et notifications, avec écriture de `send.state`. |
 | `scripts/airdrop-menu-send.sh` | Entrée du menu contextuel, passe par le daemon. |
-| `scripts/airdrop-open-watch.sh` | Suit le journal du récepteur et ouvre les fichiers reçus. |
+| `scripts/airdrop-open-watch.sh` | Suit le journal du récepteur et ouvre les fichiers reçus ; un lien reçu est ouvert (ou proposé, si `open_links` est décoché). |
+| `scripts/airdrop-open-link.sh` | Ouvre le lien web d'un fichier `.url` / `.webloc` : `http(s)` uniquement, `xdg-open` avec repli `gio`. Aussi enregistré comme handler système des deux types. |
 | `scripts/airdrop-status.sh` | Passe-plat de `omdrop status --json`. |
 | `scripts/airdrop-network.sh` | Bascule Wi-Fi / Ethernet par métrique de route, vérifiée sur la route par défaut réelle (`reset` remet les métriques automatiques). |
 | `scripts/airdrop-dir.sh` | Résout et applique le dossier de réception (`xdg-user-dir DOWNLOAD` par défaut). |

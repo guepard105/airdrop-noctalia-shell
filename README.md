@@ -87,9 +87,10 @@ cd airdrop-noctalia-shell
 
 1. copies the plugin to `${XDG_DATA_HOME:-~/.local/share}/noctalia/plugins/airdrop` ;
 2. installs the **Send via AirDrop** entry in Dolphin (`kio/servicemenus`) and Nautilus (`nautilus/scripts`) ;
-3. checks dependencies ;
-4. with `--polkit`, installs the `airdrop-mdns-ctl` root helper and the polkit rule that avoid password prompts for the mDNS responder ;
-5. enables the plugin in Noctalia.
+3. registers `airdrop-noctalia-link.desktop` as the handler for `.url` / `.webloc` links, so double-clicking a received link opens the browser (omdrop's own handler calls `omarchy-launch-browser`, absent outside Omarchy) ;
+4. checks dependencies ;
+5. with `--polkit`, installs the `airdrop-mdns-ctl` root helper and the polkit rule that avoid password prompts for the mDNS responder ;
+6. enables the plugin in Noctalia.
 
 Without `--polkit`, installation is still possible: polkit will simply ask for the password again each time its cache expires (about every 5 minutes), which can interrupt a receive window.
 
@@ -167,6 +168,7 @@ Settings are located in **Settings → Plugins → AirDrop**:
 | Icon (`glyph`) | Glyph used for the widget icon. |
 | Receiving folder (`download_dir`) | Folder where received files are saved. Empty = system download folder (`xdg-user-dir DOWNLOAD`, then `~/Downloads`). Changing it applies to new files only. |
 | Automatic network switch (`auto_network`) | On by default. Switch the default route to Wi-Fi while AirDrop is active or sending, then back to Ethernet. Disable it if you manage your own routing. |
+| Open received links (`open_links`) | On by default. A received web link (`.url` / `.webloc`) opens in the browser as it arrives. Untick it to get a notification with an **Open** button instead. Only `http(s)` links are ever opened. |
 | Show remaining time | Option to display the remaining time in the widget. |
 
 ## AirDrop "Contacts Only"
@@ -220,7 +222,8 @@ Bash scripts provide the concrete operations:
 | `scripts/airdrop-dir.sh` | Resolves and applies the receiving folder (`xdg-user-dir DOWNLOAD` by default). |
 | `scripts/airdrop-send.sh` | Picker, discovery window if needed, `omdrop send`, journal and notifications, writing `send.state`. |
 | `scripts/airdrop-menu-send.sh` | Context menu entry, via the daemon. |
-| `scripts/airdrop-open-watch.sh` | Follows the receiver journal and opens received files. |
+| `scripts/airdrop-open-watch.sh` | Follows the receiver journal and opens received files; a received link is opened (or offered, if `open_links` is off). |
+| `scripts/airdrop-open-link.sh` | Opens the web link in a `.url` / `.webloc` file: `http(s)` only, `xdg-open` with a `gio` fallback. Also registered as the system handler for both types. |
 | `scripts/airdrop-status.sh` | Passes through `omdrop status --json`. |
 | `scripts/airdrop-network.sh` | Wi-Fi / Ethernet switching by route metric. |
 
