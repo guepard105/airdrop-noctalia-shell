@@ -5,7 +5,7 @@
 [![Licence](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Plateforme](https://img.shields.io/badge/plateforme-Linux%20%2F%20Wayland-lightgrey.svg)](#prérequis)
 [![Noctalia](https://img.shields.io/badge/Noctalia-v5.6%2B-8A2BE2.svg)](https://noctalia.dev)
-[![Version](https://img.shields.io/badge/version-1.4.1-success.svg)](plugin.toml)
+[![Version](https://img.shields.io/badge/version-1.5.0-success.svg)](plugin.toml)
 
 Plugin [Noctalia Shell](https://noctalia.dev) v5 qui pilote **omdrop** — l'implémentation libre d'AirDrop/AWDL pour Linux — directement depuis la barre, avec une interface inspirée d'Apple.
 
@@ -44,7 +44,7 @@ Envoyer et recevoir des fichiers avec un iPhone, un iPad ou un Mac, sans quitter
   - Bouton « Envoyer un fichier » avec sélecteur `zenity`, `kdialog` ou `yad`.
   - Message de résultat : « Envoyé ✓ » ou « Échec ».
 - **Menu contextuel « Envoyer par AirDrop »** : clic droit sur un ou plusieurs fichiers dans **Dolphin** ou **Nautilus** → envoi immédiat. Le plugin ouvre une fenêtre de découverte si AirDrop est inactif, attend qu'un appareil soit réellement entendu, envoie, puis referme la fenêtre et repasse en Ethernet.
-- **Ouverture automatique des fichiers reçus** : chaque fichier reçu est ouvert avec l'application par défaut, avec une notification rappelant son nom. Les raccourcis `.url` / `.webloc` et les fichiers exécutables ne sont jamais ouverts seuls (contenu fourni par l'expéditeur = risque de phishing), ils sont seulement annoncés. Les fichiers arrivent dans le dossier configuré par le réglage `download_dir`, qui vaut par défaut le dossier de téléchargement du système (`xdg-user-dir DOWNLOAD`, donc `~/Téléchargements` sur un système francophone).
+- **Ouverture automatique des fichiers reçus** : chaque fichier reçu est ouvert avec l'application par défaut, avec une notification rappelant son nom. Les **liens web** reçus (`.url` / `.webloc`) déclenchent une notification avec un bouton **Ouvrir** ; le réglage `open_links` les ouvre aussitôt. L'ouverture passe toujours par `scripts/airdrop-open-link.sh`, qui n'accepte que les URL `http(s)` (jamais `file://`, `javascript:` ou un schéma d'application). Les fichiers exécutables ne sont jamais ouverts seuls (contenu fourni par l'expéditeur = risque de phishing), ils sont seulement annoncés. Les fichiers arrivent dans le dossier configuré par le réglage `download_dir`, qui vaut par défaut le dossier de téléchargement du système (`xdg-user-dir DOWNLOAD`, donc `~/Téléchargements` sur un système francophone).
 - **Bascule réseau automatique** : Wi-Fi prioritaire dès qu'AirDrop est actif ou qu'un envoi démarre ; retour à l'Ethernet dès qu'AirDrop est désactivé ou à l'expiration de la fenêtre. Le Wi-Fi n'est jamais coupé (AWDL en a besoin), seule la métrique de route IPv4 change, sans coupure réseau.
 - **Réception visible par les appareils Apple** : le plugin lance le répondeur mDNS AWDL (`awdl-mdns-respond.py`) fourni par omdrop, sans lequel un iPhone voit le service `_airdrop._tcp` mais ne peut pas résoudre le nom de la machine.
 - **Tuile du centre de contrôle** : bascule activé/désactivé avec temps restant.
@@ -293,7 +293,7 @@ Les scripts Bash fournissent les opérations concrètes :
 
 - **Règle polkit** (`packaging/49-airdrop.rules`) : elle autorise les membres du groupe `wheel` à lancer sans mot de passe uniquement les exécutables root-owned sous `/usr/lib/omdrop/` via `pkexec` (en pratique le helper dédié `airdrop-mdns-ctl`), plus les actions D-Bus d'omdrop existantes. Les anciennes versions autorisaient aussi `python3`, `setsid`, `pkill` et `ufw`, ce qui équivalait à une escalade root triviale ; ces entrées ont été retirées. Elle est installée seulement avec `./install.sh --polkit` (ou manuellement) et peut être retirée avec `./uninstall.sh --polkit`.
 - **Identité auto-signée** : les clés privées AirDrop restent dans `~/.omdrop/keys` (mode 600). Ne les partage jamais dans un rapport de bug.
-- **Ouverture automatique** : seuls les fichiers ordinaires sont ouverts ; les raccourcis `.url` / `.webloc` sont ignorés volontairement.
+- **Ouverture automatique** : les fichiers ordinaires sont ouverts ; les liens `.url` / `.webloc` sont seulement proposés (notification avec un bouton **Ouvrir**) sauf si `open_links` est activé. Dans les deux cas, seules les URL `http(s)` sont ouvertes, et après lecture des 64 premiers Kio du fichier — tout le reste est refusé avec une notification.
 - **Réseau** : la bascule ne modifie que la métrique de route IPv4 des connexions NetworkManager ; aucune connexion n'est coupée.
 
 ## Désinstallation

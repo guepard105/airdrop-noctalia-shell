@@ -2,7 +2,7 @@
 # Widget de barre + popover style Apple pour piloter omdrop (AWDL/AirDrop sous Linux).
 id = "gilles/airdrop"
 name = "AirDrop"
-version = "1.4.1"
+version = "1.5.0"
 plugin_api = 53
 author = "gilles"
 license = "MIT"
@@ -45,6 +45,13 @@ type = "bool"
 label_key = "setting.auto_network.label"
 description_key = "setting.auto_network.description"
 default = true
+
+[[setting]]
+key = "open_links"
+type = "bool"
+label_key = "setting.open_links.label"
+description_key = "setting.open_links.description"
+default = false
 
 # ── Service : seul exécutant des commandes omdrop ─────────────────────
 [[service]]

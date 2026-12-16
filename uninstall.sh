@@ -50,6 +50,17 @@ rm -f "$DATA/kio/servicemenus/gilles-airdrop.desktop"
 rm -f "$DATA/nautilus/scripts/Envoyer par AirDrop"
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 
+# Handler des liens reçus : retirer le nôtre et rendre la main à omdrop.
+rm -f "$DATA/applications/airdrop-noctalia-link.desktop"
+rm -f "$DATA/mime/packages/airdrop-noctalia-webloc.xml"
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$DATA/applications" >/dev/null 2>&1 || true
+command -v update-mime-database >/dev/null 2>&1 && update-mime-database "$DATA/mime" >/dev/null 2>&1 || true
+for t in application/x-mswinurl application/x-webloc; do
+  [[ -e $DATA/applications/netmojo.omdrop-links.desktop ]] || continue
+  command -v xdg-mime >/dev/null 2>&1 &&
+    xdg-mime default netmojo.omdrop-links.desktop "$t" >/dev/null 2>&1 || true
+done
+
 if (( WITH_POLKIT )); then
   remove_root() {
     local path=$1

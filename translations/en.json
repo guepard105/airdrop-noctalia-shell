@@ -17,6 +17,10 @@
     "auto_network": {
       "label": "Automatic network switch",
       "description": "Switch the default route to Wi-Fi while AirDrop is active or sending, then back to Ethernet. Disable this if you manage your own routing."
+    },
+    "open_links": {
+      "label": "Open received links",
+      "description": "Opens received web links (.url, .webloc) in the browser right away. Off: a notification offers “Open”. Only http(s) links are ever opened."
     }
   },
   "widget": {

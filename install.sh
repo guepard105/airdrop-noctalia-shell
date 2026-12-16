@@ -62,6 +62,44 @@ chmod 755 "$NAUT_DIR/Envoyer par AirDrop"
 command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/null 2>&1 || true
 echo "✓ Menu contextuel installé (Dolphin + Nautilus)"
 
+# Handler des liens reçus (.url / .webloc). omdrop installe le sien, qui
+# appelle `omarchy-launch-browser` — absent hors Omarchy : le double-clic
+# échouait en silence (rc=127). On installe le nôtre et on prend le défaut.
+APPS="$DATA/applications"
+MIME="$DATA/mime"
+mkdir -p "$APPS" "$MIME/packages"
+cat >"$APPS/airdrop-noctalia-link.desktop" <<EOF
+[Desktop Entry]
+Type=Application
+Name=AirDrop link opener
+Comment=Open a web link received over AirDrop in the browser
+Exec=$DST/scripts/airdrop-open-link.sh %f
+MimeType=application/x-mswinurl;application/x-webloc;
+NoDisplay=true
+Terminal=false
+EOF
+chmod 755 "$APPS/airdrop-noctalia-link.desktop"
+command -v update-desktop-database >/dev/null 2>&1 && update-desktop-database "$APPS" >/dev/null 2>&1 || true
+# application/x-webloc peut manquer hors Omarchy.
+cat >"$MIME/packages/airdrop-noctalia-webloc.xml" <<'EOF'
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-webloc">
+    <comment>Website location</comment>
+    <glob pattern="*.webloc"/>
+  </mime-type>
+</mime-info>
+EOF
+command -v update-mime-database >/dev/null 2>&1 && update-mime-database "$MIME" >/dev/null 2>&1 || true
+# xdg-mime écrit [Default Applications] dans mimeapps.list : c'est ce qui
+# décide du double-clic, y compris quand omdrop y avait mis son handler.
+for t in application/x-mswinurl application/x-webloc; do
+  if command -v xdg-mime >/dev/null 2>&1; then
+    xdg-mime default airdrop-noctalia-link.desktop "$t" >/dev/null 2>&1 || true
+  fi
+done
+echo "✓ Handler des liens reçus (.url / .webloc)"
+
 # Dépendances externes (aucune installation automatique : on signale seulement).
 # Liste tenue à jour avec la dernière API omdrop (0.22) : voir README.
 missing=0

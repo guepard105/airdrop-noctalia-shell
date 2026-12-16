@@ -17,6 +17,10 @@
     "auto_network": {
       "label": "Bascule réseau automatique",
       "description": "Fait passer la route par défaut sur le Wi-Fi pendant qu'AirDrop est actif ou qu'un envoi est en cours, puis revient à l'Ethernet. Désactiver si vous gérez votre routage vous-même."
+    },
+    "open_links": {
+      "label": "Ouvrir les liens reçus",
+      "description": "Ouvre aussitôt dans le navigateur les liens web (.url, .webloc) reçus. Désactivé : une notification propose « Ouvrir ». Seuls les liens http(s) sont jamais ouverts."
     }
   },
   "widget": {

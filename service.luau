@@ -73,6 +73,9 @@ local function ctlEnv(owner, token)
   if noctalia.getConfig("auto_network") == false then
     env.AIRDROP_AUTO_NETWORK = "0"
   end
+  if noctalia.getConfig("open_links") == true then
+    env.AIRDROP_OPEN_LINKS = "1"
+  end
   return env
 end
 

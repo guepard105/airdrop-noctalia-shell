@@ -8,8 +8,13 @@
 # « Dossier de réception » est donc pris en compte sans redémarrer le veilleur.
 # Repli : xdg-user-dir DOWNLOAD (~/Téléchargements), puis ~/Downloads.
 #
-# Sécurité : les raccourcis (.url / .webloc) et les fichiers exécutables ne
-# sont jamais ouverts automatiquement ; ils sont seulement annoncés.
+# Liens (.url / .webloc) : jamais ouverts tout seuls, sauf si le réglage
+# « Ouvrir les liens reçus » est activé (AIRDROP_OPEN_LINKS=1). Dans tous les
+# cas, une notification propose « Ouvrir » : le lien passe par
+# airdrop-open-link.sh, qui n'accepte que http(s).
+#
+# Sécurité : les fichiers exécutables ne sont jamais ouverts automatiquement ;
+# ils sont seulement annoncés.
 #
 # Usage : airdrop-open-watch.sh [--replay] [--force]
 #   --replay : traite les 50 dernières lignes du journal puis quitte.
@@ -21,6 +26,8 @@ UNIT=airdrop-receiver.service
 LOG="${XDG_CACHE_HOME:-$HOME/.cache}/airdrop-widget.log"
 STATE_DIR="${AIRDROP_STATE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/airdrop}"
 OPENED="$STATE_DIR/opened"
+OPEN_LINKS="${AIRDROP_OPEN_LINKS:-0}"
+HERE="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$(dirname "$LOG")" "$STATE_DIR"
 log() { echo "$(date '+%F %T') [open] $*" >>"$LOG"; }
 
@@ -36,6 +43,21 @@ resolve_dir() {
 
 notify() { command -v notify-send >/dev/null && notify-send -a AirDrop -i network-wireless "$1" "${2:-}"; }
 
+# Notification avec un bouton « Ouvrir » pour un lien reçu. notify-send -A
+# implique --wait : il attend le clic (ou la fermeture) jusqu'à la limite.
+link_prompt() {
+  local file=$1 name=$2 action
+  command -v notify-send >/dev/null || { log "notify-send absent : $file à ouvrir manuellement"; return 0; }
+  action=$(timeout 90 notify-send -a AirDrop -i network-wireless \
+    -A open=Ouvrir -A dismiss=Ignorer \
+    "AirDrop : lien reçu" "$name" 2>/dev/null)
+  case "$action" in
+    open) log "ouverture du lien depuis la notification : $file"
+          bash "$HERE/airdrop-open-link.sh" --notify "$file" ;;
+    *)    log "lien laissé de côté : $file" ;;
+  esac
+}
+
 # Déjà ouvert ? La clé est chemin + mtime : un fichier réécrit est rouvert,
 # une relecture du journal au redémarrage ne l'est pas.
 already_opened() {
@@ -48,14 +70,30 @@ mark_opened() {
   tail -n 200 "$OPENED" >"$OPENED.tmp" 2>/dev/null && mv -f "$OPENED.tmp" "$OPENED"
 }
 
-# Ouvre un fichier. Codes : 0 ouvert, 1 seulement annoncé (lien/exécutable),
-# 2 ignoré (déjà ouvert ou introuvable).
+# Codes renvoyés par open_one : 0 ouvert, 1 seulement annoncé (exécutable),
+# 3 lien reçu (notification avec bouton « Ouvrir »), 2 ignoré.
 open_one() {
   local f=$1 name=$2 name_lc=${2,,} i
   case "$name_lc" in
     *.url|*.webloc)
-      log "lien non ouvert automatiquement : $f"
-      return 1
+      for i in $(seq 1 25); do
+        [[ -s $f ]] && break
+        sleep 0.2
+      done
+      [[ -f $f ]] || { log "lien introuvable : $f"; return 2; }
+      local lkey="$f|$(stat -c %Y "$f" 2>/dev/null || echo 0)"
+      already_opened "$lkey" && { log "lien déjà traité : $f"; return 2; }
+      mark_opened "$lkey"
+      if [[ $OPEN_LINKS == 1 ]]; then
+        log "ouverture automatique du lien : $f"
+        bash "$HERE/airdrop-open-link.sh" --notify "$f" && return 0
+        return 2
+      fi
+      log "lien reçu, en attente du clic : $f"
+      # Détachée : attendre le clic ne doit pas bloquer la lecture du journal
+      # (un lot suivant pourrait arriver pendant l'attente).
+      setsid -f bash "$HERE/airdrop-open-watch.sh" --link "$f" "$name" >/dev/null 2>&1 &
+      return 3
       ;;
     *.desktop|*.sh|*.bash|*.exe|*.app|*.command|*.bat|*.cmd|*.msi|*.scr|*.pif)
       log "exécutable non ouvert automatiquement : $f"
@@ -111,6 +149,13 @@ handle_line() {
     notify "AirDrop : fichier reçu" "${skipped[*]} (à ouvrir manuellement)"
   fi
 }
+
+# Mode interne : la notification « Ouvrir » d'un lien reçu, lancée détachée
+# par open_one pour ne pas bloquer la lecture du journal.
+if [[ ${1:-} == --link ]]; then
+  link_prompt "${2:-}" "${3:-}"
+  exit 0
+fi
 
 if [[ ${1:-} == --replay ]]; then
   [[ ${2:-} == --force ]] && rm -f "$OPENED"
