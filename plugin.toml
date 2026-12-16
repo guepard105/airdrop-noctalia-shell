@@ -2,7 +2,7 @@
 # Widget de barre + popover style Apple pour piloter omdrop (AWDL/AirDrop sous Linux).
 id = "gilles/airdrop"
 name = "AirDrop"
-version = "1.4.0"
+version = "1.4.1"
 plugin_api = 53
 author = "gilles"
 license = "MIT"

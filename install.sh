@@ -63,18 +63,43 @@ command -v kbuildsycoca6 >/dev/null 2>&1 && kbuildsycoca6 --noincremental >/dev/
 echo "✓ Menu contextuel installé (Dolphin + Nautilus)"
 
 # Dépendances externes (aucune installation automatique : on signale seulement).
+# Liste tenue à jour avec la dernière API omdrop (0.22) : voir README.
 missing=0
-for b in omdrop zenity notify-send; do
-  if ! command -v "$b" >/dev/null 2>&1; then
-    case "$b" in
-      omdrop)       echo "⚠ manquant : omdrop  (https://github.com/netmojo-systems/omdrop-plugin)" ;;
-      zenity)       echo "⚠ manquant : zenity  (voir ci-dessous pour l'installation)" ;;
-      notify-send)  echo "⚠ manquant : notify-send  (voir ci-dessous pour l'installation)" ;;
-    esac
-    missing=1
-  fi
+warn() { echo "⚠ $*"; missing=1; }
+
+for b in omdrop zenity notify-send nmcli python3 noctalia; do
+  command -v "$b" >/dev/null 2>&1 && continue
+  case "$b" in
+    omdrop)      warn "manquant : omdrop  (https://github.com/netmojo-systems/omdrop-plugin)" ;;
+    zenity)      warn "manquant : zenity  (voir ci-dessous pour l'installation)" ;;
+    notify-send) warn "manquant : notify-send  (voir ci-dessous pour l'installation)" ;;
+    nmcli)       warn "manquant : nmcli  (NetworkManager ; sans lui, pas de bascule Wi-Fi/Ethernet)" ;;
+    python3)     warn "manquant : python3  (requis par omdrop, version 3.11 ou plus)" ;;
+    noctalia)    warn "manquant : noctalia  (l'activation du plugin devra être faite à la main)" ;;
+  esac
 done
-(( missing )) || echo "✓ Dépendances présentes (omdrop, zenity, notify-send)"
+
+# omdrop >= 0.22 : la ligne de commande reste compatible avec 0.16, mais les
+# versions récentes recommandent omdrop-core et ajoutent `doctor`, `receive-mode`.
+if command -v omdrop >/dev/null 2>&1; then
+  OMDROP_VER=$(omdrop --version 2>/dev/null | awk '{print $2}' | head -n1)
+  if [[ -n $OMDROP_VER ]] && [[ $(printf '%s\n0.22.0\n' "$OMDROP_VER" | sort -V | head -n1) != "0.22.0" ]]; then
+    warn "omdrop $OMDROP_VER est ancien (dernier : 0.22.0) — mets-le à jour"
+  fi
+  DOCTOR=$(omdrop doctor 2>/dev/null || true)
+  grep -qi 'Ready to receive' <<<"$DOCTOR" \
+    || echo "ℹ omdrop doctor ne confirme pas encore la réception : lance « omdrop doctor » pour le détail"
+  grep -qi 'omdrop-core' <<<"$DOCTOR" \
+    && echo "ℹ omdrop-core (version Rust, recommandée) n'est pas installé : « omdrop install-core »"
+fi
+
+# python3 >= 3.11 : omdrop lit sa config avec tomllib.
+if command -v python3 >/dev/null 2>&1; then
+  python3 -c 'import sys; sys.exit(0 if sys.version_info >= (3, 11) else 1)' 2>/dev/null \
+    || warn "python3 $(python3 -c 'import platform; print(platform.python_version())' 2>/dev/null) est trop ancien (3.11+ requis par omdrop)"
+fi
+
+(( missing )) || echo "✓ Dépendances présentes (omdrop, zenity, notify-send, nmcli, python3, noctalia)"
 
 if (( missing )); then
   echo ""
@@ -86,6 +111,7 @@ if (( missing )); then
   echo "  Alpine           : sudo apk add zenity libnotify"
   echo "  NixOS            : nix-shell -p zenity libnotify"
   echo "  (omdrop doit être installé séparément : https://github.com/netmojo-systems/omdrop-plugin)"
+  echo "  (nmcli fait partie de NetworkManager ; python3 3.11+ est requis par omdrop)"
 fi
 
 if ! command -v xdg-user-dir >/dev/null 2>&1; then

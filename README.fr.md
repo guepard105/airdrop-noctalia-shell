@@ -5,7 +5,7 @@
 [![Licence](https://img.shields.io/badge/licence-MIT-blue.svg)](LICENSE)
 [![Plateforme](https://img.shields.io/badge/plateforme-Linux%20%2F%20Wayland-lightgrey.svg)](#prérequis)
 [![Noctalia](https://img.shields.io/badge/Noctalia-v5.6%2B-8A2BE2.svg)](https://noctalia.dev)
-[![Version](https://img.shields.io/badge/version-1.4.0-success.svg)](plugin.toml)
+[![Version](https://img.shields.io/badge/version-1.4.1-success.svg)](plugin.toml)
 
 Plugin [Noctalia Shell](https://noctalia.dev) v5 qui pilote **omdrop** — l'implémentation libre d'AirDrop/AWDL pour Linux — directement depuis la barre, avec une interface inspirée d'Apple.
 
@@ -53,11 +53,14 @@ Envoyer et recevoir des fichiers avec un iPhone, un iPad ou un Mac, sans quitter
 ## Prérequis
 
 - Linux avec **Wayland** (testé sous CachyOS / Arch + Hyprland).
-- [Noctalia Shell](https://noctalia.dev) **v5.6** ou supérieur (`plugin_api` 53).
-- **[omdrop](https://github.com/netmojo-systems/omdrop-plugin)** installé et fonctionnel :
+- [Noctalia Shell](https://noctalia.dev) **v5.6** ou supérieur (`plugin_api` 53 ; testé jusqu'à 5.8).
+- **[omdrop](https://github.com/netmojo-systems/omdrop-plugin)** **v0.22** ou supérieur, installé et fonctionnel :
   - cartes Broadcom Apple Silicon : [omdrop-awdl](https://github.com/netmojo-systems/omdrop-awdl) ;
-  - autres cartes Wi-Fi : [omdrop-owl](https://github.com/t4t5/omdrop-owl) ;
+  - autres cartes Wi-Fi : [omdrop-owl / Owly](https://github.com/t4t5/owly) ;
   - binaire `omdrop` attendu dans le `PATH` (généralement `~/.local/bin`).
+  - optionnel mais recommandé : **omdrop-core** (`omdrop install-core`), le récepteur Rust. Le récepteur Python d'omdrop est en fin de vie.
+- **python3 3.11+** (omdrop lit sa config avec `tomllib`).
+- **NetworkManager** (`nmcli`) pour la bascule automatique Wi-Fi/Ethernet.
 - **zenity** (ou `kdialog` / `yad`) pour le sélecteur de fichiers.
 - **notify-send** (paquet `libnotify`) pour les notifications.
 - **Dolphin** et/ou **Nautilus** pour l'entrée de menu contextuel (facultatif).
@@ -66,7 +69,7 @@ Envoyer et recevoir des fichiers avec un iPhone, un iPad ou un Mac, sans quitter
 Sous Arch / CachyOS :
 
 ```bash
-sudo pacman -S zenity libnotify
+sudo pacman -S zenity libnotify networkmanager
 ```
 
 ## Installation
@@ -302,7 +305,7 @@ Les scripts Bash fournissent les opérations concrètes :
 
 ## Crédits
 
-- [omdrop](https://github.com/netmojo-systems/omdrop-plugin) — implémentation AirDrop/AWDL pour Linux, et ses backends [omdrop-awdl](https://github.com/netmojo-systems/omdrop-awdl) / [omdrop-owl](https://github.com/t4t5/omdrop-owl).
+- [omdrop](https://github.com/netmojo-systems/omdrop-plugin) — implémentation AirDrop/AWDL pour Linux, et ses backends [omdrop-awdl](https://github.com/netmojo-systems/omdrop-awdl) / [omdrop-owl](https://github.com/t4t5/owly).
 - [Noctalia Shell](https://noctalia.dev) — barre et API de plugins.
 - L'interface reprend les codes visuels d'AirDrop d'Apple à des fins d'ergonomie ; ce projet n'est ni affilié ni approuvé par Apple.
 

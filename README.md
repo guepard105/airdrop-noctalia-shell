@@ -5,7 +5,7 @@
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/platform-Linux%20%2F%20Wayland-lightgrey.svg)](#prerequisites)
 [![Noctalia](https://img.shields.io/badge/Noctalia-v5.6%2B-8A2BE2.svg)](https://noctalia.dev)
-[![Version](https://img.shields.io/badge/version-1.4.0-success.svg)](plugin.toml)
+[![Version](https://img.shields.io/badge/version-1.4.1-success.svg)](plugin.toml)
 
 Plugin [Noctalia Shell](https://noctalia.dev) v5 that drives **omdrop** — the free AirDrop/AWDL implementation for Linux — directly from the bar, with an Apple-inspired interface.
 
@@ -56,11 +56,14 @@ Send and receive files with an iPhone, an iPad, or a Mac without leaving the des
 ## Prerequisites
 
 - Linux with **Wayland** (tested on CachyOS / Arch + Hyprland).
-- [Noctalia Shell](https://noctalia.dev) **v5.6** or later (`plugin_api` 53).
-- **[omdrop](https://github.com/netmojo-systems/omdrop-plugin)** installed and working:
+- [Noctalia Shell](https://noctalia.dev) **v5.6** or later (`plugin_api` 53; tested up to 5.8).
+- **[omdrop](https://github.com/netmojo-systems/omdrop-plugin)** **v0.22** or later, installed and working:
   - Apple Silicon Broadcom cards: [omdrop-awdl](https://github.com/netmojo-systems/omdrop-awdl);
-  - other Wi-Fi cards: [omdrop-owl](https://github.com/t4t5/omdrop-owl);
+  - other Wi-Fi cards: [omdrop-owl / Owly](https://github.com/t4t5/owly);
   - `omdrop` binary expected in `PATH` (usually `~/.local/bin`).
+  - optional but recommended: **omdrop-core** (`omdrop install-core`), the Rust receiver. omdrop's Python receiver is being retired.
+- **python3 3.11+** (omdrop reads its config with `tomllib`).
+- **NetworkManager** (`nmcli`) for the automatic Wi-Fi/Ethernet switch.
 - **zenity** (or `kdialog` / `yad`) for the file picker.
 - **notify-send** (`libnotify` package) for notifications.
 - **Dolphin** and/or **Nautilus** for the context menu entry (optional).
@@ -69,7 +72,7 @@ Send and receive files with an iPhone, an iPad, or a Mac without leaving the des
 On Arch / CachyOS:
 
 ```bash
-sudo pacman -S zenity libnotify
+sudo pacman -S zenity libnotify networkmanager
 ```
 
 ## Installation
@@ -306,7 +309,7 @@ Bash scripts provide the concrete operations:
 
 ## Credits
 
-- [omdrop](https://github.com/netmojo-systems/omdrop-plugin) — AirDrop/AWDL implementation for Linux, and its [omdrop-awdl](https://github.com/netmojo-systems/omdrop-awdl) / [omdrop-owl](https://github.com/t4t5/omdrop-owl) backends.
+- [omdrop](https://github.com/netmojo-systems/omdrop-plugin) — AirDrop/AWDL implementation for Linux, and its [omdrop-awdl](https://github.com/netmojo-systems/omdrop-awdl) / [omdrop-owl](https://github.com/t4t5/owly) backends.
 - [Noctalia Shell](https://noctalia.dev) — bar and plugin API.
 - The interface reuses Apple's AirDrop visual cues for ergonomics; this project is neither affiliated with nor endorsed by Apple.
 
