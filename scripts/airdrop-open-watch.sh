@@ -8,10 +8,9 @@
 # « Dossier de réception » est donc pris en compte sans redémarrer le veilleur.
 # Repli : xdg-user-dir DOWNLOAD (~/Téléchargements), puis ~/Downloads.
 #
-# Liens (.url / .webloc) : jamais ouverts tout seuls, sauf si le réglage
-# « Ouvrir les liens reçus » est activé (AIRDROP_OPEN_LINKS=1). Dans tous les
-# cas, une notification propose « Ouvrir » : le lien passe par
-# airdrop-open-link.sh, qui n'accepte que http(s).
+# Liens (.url / .webloc) : ouverts aussitôt (réglage « Ouvrir les liens reçus »,
+# activé par défaut) via airdrop-open-link.sh, qui n'accepte que http(s). Si le
+# réglage est désactivé, une notification propose « Ouvrir ».
 #
 # Sécurité : les fichiers exécutables ne sont jamais ouverts automatiquement ;
 # ils sont seulement annoncés.
@@ -26,7 +25,7 @@ UNIT=airdrop-receiver.service
 LOG="${XDG_CACHE_HOME:-$HOME/.cache}/airdrop-widget.log"
 STATE_DIR="${AIRDROP_STATE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/airdrop}"
 OPENED="$STATE_DIR/opened"
-OPEN_LINKS="${AIRDROP_OPEN_LINKS:-0}"
+OPEN_LINKS="${AIRDROP_OPEN_LINKS:-1}"
 HERE="$(cd "$(dirname "$0")" && pwd)"
 mkdir -p "$(dirname "$LOG")" "$STATE_DIR"
 log() { echo "$(date '+%F %T') [open] $*" >>"$LOG"; }

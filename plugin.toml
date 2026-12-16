@@ -51,7 +51,7 @@ key = "open_links"
 type = "bool"
 label_key = "setting.open_links.label"
 description_key = "setting.open_links.description"
-default = false
+default = true
 
 # ── Service : seul exécutant des commandes omdrop ─────────────────────
 [[service]]

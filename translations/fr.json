@@ -20,7 +20,7 @@
     },
     "open_links": {
       "label": "Ouvrir les liens reçus",
-      "description": "Ouvre aussitôt dans le navigateur les liens web (.url, .webloc) reçus. Désactivé : une notification propose « Ouvrir ». Seuls les liens http(s) sont jamais ouverts."
+      "description": "Ouvre aussitôt dans le navigateur les liens web (.url, .webloc) reçus. Décochez pour recevoir une notification avec un bouton « Ouvrir ». Seuls les liens http(s) sont jamais ouverts."
     }
   },
   "widget": {

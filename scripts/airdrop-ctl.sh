@@ -129,7 +129,7 @@ start_opener() {
   [[ -f $OPENER ]] || return 0
   # Un changement du réglage « Ouvrir les liens reçus » doit prendre effet au
   # prochain passage, sans attendre la fin de la fenêtre.
-  local want=${AIRDROP_OPEN_LINKS:-0} have
+  local want=${AIRDROP_OPEN_LINKS:-1} have
   if pgrep -f '[a]irdrop-open-watch.sh' >/dev/null; then
     have=$(tr '\0' '\n' <"/proc/$(pgrep -f '[a]irdrop-open-watch.sh' | head -n1)/environ" 2>/dev/null |
       sed -n 's/^AIRDROP_OPEN_LINKS=//p' | head -n1)

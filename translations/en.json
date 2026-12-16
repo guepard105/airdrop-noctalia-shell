@@ -20,7 +20,7 @@
     },
     "open_links": {
       "label": "Open received links",
-      "description": "Opens received web links (.url, .webloc) in the browser right away. Off: a notification offers “Open”. Only http(s) links are ever opened."
+      "description": "Opens received web links (.url, .webloc) in the browser right away. Uncheck to get a notification with an “Open” button instead. Only http(s) links are ever opened."
     }
   },
   "widget": {
